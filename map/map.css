@@ -132,3 +132,18 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .map-source { display: flex; margin-bottom: 12px; }
 .map-source .template-field { flex: 0 1 360px; }
 .combo-list li.missing span:first-child { color: var(--muted); }
+
+.plan-name { display: flex; gap: 8px; margin-bottom: 6px; }
+.plan-name input { flex: 1; min-width: 0; }
+#planNote { margin: 0; }
+.plan-list { list-style: none; margin: 0; padding: 0; }
+.plan-list li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+.plan-list li:last-child { border-bottom: 0; }
+.plan-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 4px; background: none; border: 0; border-radius: 4px; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.plan-open:hover { background: var(--accent-soft); }
+.plan-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.plan-sub { font-size: 12px; color: var(--muted); }
+.plan-list li.current .plan-title { font-weight: 600; }
+.plan-list li.current .plan-open { cursor: default; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 8px; background: var(--fg); color: var(--bg); box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); font-size: 14px; z-index: 20; }
+.toast[hidden] { display: none; }

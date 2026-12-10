@@ -75,6 +75,8 @@ picks page as its `p`. The Template box opens the map of an AWP, MTL or Clan Lea
 its game and starts, from the same list as the picks page. Everything is kept after `#`:
 
 - `m`: the war.app map ID, as in `war.app/Map/<ID>` and on wl-stats; it picks the file in `map/maps/`.
+- `gid`: the war.app game ID; `pl`: the page's own key for a plan with no game. Either names the
+  saved plan.
 - `g`, `s`: the game and starts, as on the picks page; they cap the pick list.
 - `p`: your picks in order, `w`: wastelands, `pk`: the territories you can pick, all territory IDs
   joined with `-`.
@@ -82,7 +84,14 @@ its game and starts, from the same list as the picks page. Everything is kept af
 - `a`: arrows as `from_to` pairs joined with `,`; `t`: a note as `id:text`, once per note; `c=1`:
   bonus colours instead of plain territories.
 
-The userscript could send `m`, `g`, `s`, `p`, `w`, `pk`, `na` and `wa` from a game; it doesn't yet.
+The userscript could send `m`, `gid`, `g`, `s`, `p`, `w`, `pk`, `na` and `wa` from a game; it doesn't
+yet.
+
+Plans are also saved in the browser (`localStorage`, key `wl-tools.map-plans`), one per game, and
+kept 7 days after their last change, at most 50. Nothing is saved until you pick, write a note,
+draw an arrow or name the plan. Opening a game link again keeps the link's game facts (`g`, `s`,
+`pk`, `w`, `na`, `wa`) and the saved plan's notes, arrows and colours, and its picks unless it has
+none. Recent plans reopens or deletes them, and a delete can be undone for 5 seconds.
 
 Each map is a module in `map/maps/`, made from war.app's own data: the map details its map preview
 loads (territories, centres, neighbours, bonuses, distribution modes) and the map maker's drawing.

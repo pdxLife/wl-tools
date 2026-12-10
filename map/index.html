@@ -19,7 +19,7 @@
 <main>
   <header class="page-head">
     <h1 id="mapName">Map planner</h1>
-    <p class="lede">Number your picks, mark wastelands, and pin notes and arrows. Everything stays in the link.</p>
+    <p class="lede">Number your picks, mark wastelands, and pin notes and arrows. Your plan is saved in this browser for 7 days and kept in the link.</p>
   </header>
 
   <div class="map-layout">
@@ -73,6 +73,15 @@
     </section>
 
     <div class="side">
+      <section class="card" id="planCard">
+        <h2><label for="planName">Plan</label></h2>
+        <div class="plan-name">
+          <input type="text" id="planName" maxlength="60" autocomplete="off" spellcheck="false">
+          <button type="button" class="btn" id="planDelete" disabled>Delete plan</button>
+        </div>
+        <p class="small muted" id="planNote"></p>
+      </section>
+
       <section class="card">
         <h2>Your picks</h2>
         <p class="counts" id="pickCount"></p>
@@ -92,6 +101,12 @@
         <p class="empty" id="noteEmpty">Choose Note and click a territory.</p>
       </section>
 
+      <section class="card" id="recentCard">
+        <h2>Recent plans</h2>
+        <ul class="plan-list" id="planList"></ul>
+        <p class="empty" id="planEmpty">Your plans show here, kept 7 days after their last change.</p>
+      </section>
+
       <section class="card">
         <h2>Bonuses</h2>
         <ul class="legend" id="legend"></ul>
@@ -103,6 +118,7 @@
     </div>
   </div>
 </main>
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" class="btn" id="toastUndo">Undo</button></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>
