@@ -79,8 +79,8 @@ its game and starts, from the same list as the picks page. Everything is kept af
 - `p`: your picks in order, `w`: wastelands, `pk`: the territories you can pick, all territory IDs
   joined with `-`.
 - `na`, `wa`: the armies on neutrals and on wastelands.
-- `a`: arrows as `from_to` pairs joined with `,`; `t`: a note as `id:text`, once per note; `c=0`:
-  plain territories instead of bonus colours.
+- `a`: arrows as `from_to` pairs joined with `,`; `t`: a note as `id:text`, once per note; `c=1`:
+  bonus colours instead of plain territories.
 
 The userscript could send `m`, `g`, `s`, `p`, `w`, `pk`, `na` and `wa` from a game; it doesn't yet.
 

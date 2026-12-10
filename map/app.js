@@ -23,7 +23,7 @@ const state = {
   pickable: null,
   notes: new Map(),
   arrows: [],
-  colors: true,
+  colors: false,
   neutral: null,
   wasteArmies: null,
   tool: "pick",
@@ -104,7 +104,7 @@ function readHash() {
     if (at > 0 && id > 0) state.notes.set(id, n.slice(at + 1).slice(0, 120));
   }
   state.arrows = (h.get("a") || "").split(",").map((pair) => pair.split("_").map(Number)).filter((p) => p.length === 2 && p.every((n) => n > 0) && p[0] !== p[1]);
-  state.colors = h.get("c") !== "0";
+  state.colors = h.get("c") === "1";
   const na = Number(h.get("na")), wa = Number(h.get("wa"));
   state.neutral = h.has("na") && Number.isInteger(na) && na >= 0 ? na : null;
   state.wasteArmies = h.has("wa") && Number.isInteger(wa) && wa >= 0 ? wa : null;
@@ -119,7 +119,7 @@ function writeHash() {
   if (state.pickable) h.set("pk", [...state.pickable].sort((a, b) => a - b).join("-"));
   if (state.arrows.length) h.set("a", state.arrows.map((p) => p.join("_")).join(","));
   for (const [id, text] of state.notes) h.append("t", `${id}:${text}`);
-  if (!state.colors) h.set("c", "0");
+  if (state.colors) h.set("c", "1");
   history.replaceState(null, "", "#" + h.toString());
 }
 
