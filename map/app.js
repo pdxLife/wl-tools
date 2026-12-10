@@ -137,6 +137,11 @@ function maxPicks() {
   return Math.min(players * state.starts, 16);
 }
 
+function isLight(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4;
+}
+
 function colorOf(t) {
   for (const b of t.bonuses) {
     const c = bonusById.get(b)?.color;
@@ -170,7 +175,10 @@ function buildMap() {
     if (!b.box) continue;
     const [x, y, bw, bh] = b.box;
     const g = el("g", { class: "bonus-box", "data-bonus": b.id }, boxes);
-    if (b.color) g.style.setProperty("--b", b.color);
+    if (b.color) {
+      g.style.setProperty("--b", b.color);
+      if (isLight(b.color)) g.classList.add("light");
+    }
     el("rect", { x, y, width: bw, height: bh, rx: 1.2 }, g);
     const text = el("text", { x: x + bw / 2, y: y + bh / 2 + 0.4 }, g);
     text.style.fontSize = `${Math.max(5, bh * 0.82)}px`;

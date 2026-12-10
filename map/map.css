@@ -68,6 +68,7 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .bonus-box rect { fill: var(--map-edge); stroke: rgb(0 0 0 / 0.35); stroke-width: 0.5; }
 .colors .bonus-box rect { fill: var(--b, var(--map-edge)); }
 .bonus-box text { fill: #fff; font: 700 9px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.colors .bonus-box.light text { fill: #111; }
 .bonus-box { cursor: help; }
 
 .army { fill: var(--map-text); font: 600 8px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; paint-order: stroke; stroke: var(--map-halo); stroke-width: 2.2px; }
