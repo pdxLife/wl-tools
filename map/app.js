@@ -209,6 +209,7 @@ function buildMap() {
     text.style.fontSize = `${Math.max(5, bh * 0.82)}px`;
     text.textContent = b.value;
   }
+  pinnedBonus = null;
   const legend = $("legend");
   legend.textContent = "";
   for (const b of [...MAP.bonuses].sort((a, c) => c.value - a.value || a.name.localeCompare(c.name))) {
@@ -454,10 +455,23 @@ function territoryTip(id) {
   return lines.join("");
 }
 
+let pinnedBonus = null;
+
 function highlightBonus(bonusId) {
-  const b = bonusId ? bonusById.get(bonusId) : null;
+  const b = bonusById.get(bonusId ?? pinnedBonus) ?? null;
   const inBonus = b ? new Set(b.territories) : null;
   for (const [id, p] of shapes) p.classList.toggle("dim", !!inBonus && !inBonus.has(id));
+}
+
+function pinBonus(bonusId) {
+  pinnedBonus = pinnedBonus === bonusId ? null : bonusId;
+  for (const node of document.querySelectorAll("#boxes .bonus-box, #legend li")) node.classList.toggle("pinned", Number(node.dataset.bonus) === pinnedBonus);
+  highlightBonus(null);
+}
+
+function boxTip(b) {
+  const action = pinnedBonus === b.id ? "Click again to clear the highlight" : "Click to keep it highlighted";
+  return `<b>${esc(b.name)}</b><span class="muted">+${b.value}, ${b.territories.length} territories</span><span class="muted">${action}</span>`;
 }
 
 function setupEvents() {
@@ -487,6 +501,12 @@ function setupEvents() {
     frame.classList.remove("panning");
     if (wasPan) return;
     const target = document.elementFromPoint(e.clientX, e.clientY);
+    const box = target?.closest?.(".bonus-box");
+    if (box) {
+      pinBonus(Number(box.dataset.bonus));
+      showTip(e, boxTip(bonusById.get(Number(box.dataset.bonus))));
+      return;
+    }
     const id = Number(target?.closest?.(".terr")?.dataset.id);
     if (id) clickTerritory(id);
   });
@@ -500,10 +520,8 @@ function setupEvents() {
     const terr = e.target.closest(".terr");
     const box = e.target.closest(".bonus-box");
     if (terr) showTip(e, territoryTip(Number(terr.dataset.id)));
-    else if (box) {
-      const b = bonusById.get(Number(box.dataset.bonus));
-      showTip(e, `<b>${esc(b.name)}</b><span class="muted">+${b.value}, ${b.territories.length} territories</span>`);
-    } else $("tip").hidden = true;
+    else if (box) showTip(e, boxTip(bonusById.get(Number(box.dataset.bonus))));
+    else $("tip").hidden = true;
   });
   svg.addEventListener("pointerover", (e) => {
     const box = e.target.closest(".bonus-box");
@@ -547,7 +565,7 @@ function setupEvents() {
     if (e.key === "Escape" && state.from !== null) {
       state.from = null;
       render();
-    }
+    } else if (e.key === "Escape" && pinnedBonus !== null) pinBonus(pinnedBonus);
   });
 
   const list = $("pickList");
@@ -627,6 +645,10 @@ function setupEvents() {
     if (li) highlightBonus(Number(li.dataset.bonus));
   });
   $("legend").addEventListener("pointerleave", () => highlightBonus(null));
+  $("legend").addEventListener("click", (e) => {
+    const li = e.target.closest("li");
+    if (li) pinBonus(Number(li.dataset.bonus));
+  });
 
   $("toPicks").addEventListener("click", () => {
     const names = state.picks.map((id) => byId.get(id).name.replace(/\|/g, ""));
