@@ -28,8 +28,9 @@ test("reads a template's pick settings", async () => {
   const settings = parseTemplateSettings(await fixture("settings-989118.html"));
   assert.equal(settings.Distribution, "Players pick");
   assert.equal(settings.Map, "Atlantis");
+  assert.equal(settings.mapId, 7276);
   const { template } = toTemplate({ id: 989118, name: "1v1 Atlantis", lists: ["AWP", "MTL"] }, settings, maxStartsOf);
-  assert.deepEqual(template, { id: 989118, name: "1v1 Atlantis", game: "1v1", starts: 4, moveOrder: "cyclic", lists: ["AWP", "MTL"] });
+  assert.deepEqual(template, { id: 989118, name: "1v1 Atlantis", game: "1v1", starts: 4, moveOrder: "cyclic", lists: ["AWP", "MTL"], map: 7276 });
 });
 
 test("skips templates the page cannot compute", () => {

@@ -71,7 +71,8 @@ npm run templates
 
 Draws a war.app map with its bonuses and lets you number your picks, mark wastelands, and pin notes
 and arrows to territories, with undo and redo. Open in Pick combinations sends the pick list to the
-picks page as its `p`. Everything is kept after `#`:
+picks page as its `p`. The Template box opens the map of an AWP, MTL or Clan League template with
+its game and starts, from the same list as the picks page. Everything is kept after `#`:
 
 - `m`: the war.app map ID, as in `war.app/Map/<ID>` and on wl-stats; it picks the file in `map/maps/`.
 - `g`, `s`: the game and starts, as on the picks page; they cap the pick list.
@@ -90,7 +91,11 @@ No game or sign-in is needed. Fetch them, then convert:
 ```bash
 node map/dev/fetch.js <folder> <map ID>...
 node map/dev/convert.js <folder>/<map ID>.map <folder>/<map ID>.hex > map/maps/<map ID>.js
+node map/dev/index.js > map/maps/index.js
 ```
+
+`map/maps/index.js` lists the maps the page has, so the Template box can tell which templates it
+can open.
 
 ## Attack odds (`attack/`)
 

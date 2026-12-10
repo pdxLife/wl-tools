@@ -1,4 +1,6 @@
 import { GAMES } from "../picks/picks.js";
+import { TEMPLATES } from "../picks/templates.js";
+import { MAPS } from "./maps/index.js";
 
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -30,6 +32,7 @@ const state = {
 };
 
 let MAP = null;
+let chosen = null;
 let byId = new Map();
 let bonusById = new Map();
 let shapes = new Map();
@@ -613,9 +616,104 @@ function setupEvents() {
     undoStack.length = 0;
     redoStack.length = 0;
     readHash();
+    if (chosen && (chosen.map !== state.mapId || chosen.game !== state.game || chosen.starts !== state.starts)) {
+      chosen = null;
+      $("templateSearch").value = "";
+    }
     if (state.mapId !== before) await loadMap();
     cleanToMap();
     render();
+  });
+}
+
+const LIST_NAMES = { AWP: "AWP", MTL: "MTL", CL: "Clan League" };
+const fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const templates = TEMPLATES.filter((t) => t.map);
+const templateDetails = (t) =>
+  `${MAPS.get(t.map) ?? "Map not on this page yet"} · ${t.lists.map((l) => LIST_NAMES[l]).join(" · ")} · ${t.starts} starts`;
+const searchText = templates.map((t) => fold(`${t.name} ${templateDetails(t)}`));
+const combo = { matches: [], active: -1 };
+
+function openTemplates(query) {
+  const terms = fold(query).split(/\s+/).filter(Boolean);
+  combo.matches = templates.filter((_, i) => terms.every((w) => searchText[i].includes(w)));
+  combo.active = terms.length && combo.matches.length ? 0 : -1;
+  renderTemplates();
+}
+
+function renderTemplates() {
+  const list = $("templateResults");
+  const items = combo.matches.map((t, i) => {
+    const on = i === combo.active;
+    const cls = [on && "on", !MAPS.has(t.map) && "missing"].filter(Boolean).join(" ");
+    return `<li id="tpl-${i}" role="option" data-i="${i}" aria-selected="${on}"${cls ? ` class="${cls}"` : ""}><span>${esc(t.name)}</span><span class="combo-sub">${esc(templateDetails(t))}</span></li>`;
+  });
+  if (!combo.matches.length) items.push(`<li class="combo-empty" role="presentation">No templates match</li>`);
+  list.innerHTML = items.join("");
+  list.hidden = false;
+  $("templateSearch").setAttribute("aria-expanded", "true");
+  if (combo.active >= 0) {
+    $("templateSearch").setAttribute("aria-activedescendant", `tpl-${combo.active}`);
+    $(`tpl-${combo.active}`).scrollIntoView({ block: "nearest" });
+  } else {
+    $("templateSearch").removeAttribute("aria-activedescendant");
+  }
+}
+
+function closeTemplates() {
+  $("templateResults").hidden = true;
+  $("templateSearch").setAttribute("aria-expanded", "false");
+  $("templateSearch").removeAttribute("aria-activedescendant");
+  combo.active = -1;
+  $("templateSearch").value = chosen ? chosen.name : "";
+}
+
+function chooseTemplate(t) {
+  closeTemplates();
+  if (!MAPS.has(t.map)) {
+    flash(`The map of ${t.name} isn't on this page yet.`);
+    return;
+  }
+  chosen = t;
+  $("templateSearch").value = t.name;
+  const h = new URLSearchParams(t.map === state.mapId ? location.hash.slice(1) : "");
+  h.set("m", t.map);
+  h.set("g", t.game);
+  h.set("s", t.starts);
+  location.hash = h.toString();
+}
+
+function setupTemplates() {
+  const input = $("templateSearch");
+  input.placeholder = `Search ${templates.length} templates`;
+  input.addEventListener("focus", () => {
+    input.select();
+    openTemplates("");
+  });
+  input.addEventListener("input", () => openTemplates(input.value));
+  input.addEventListener("blur", closeTemplates);
+  input.addEventListener("keydown", (e) => {
+    const n = combo.matches.length;
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && n) {
+      e.preventDefault();
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      combo.active = combo.active < 0 ? (step > 0 ? 0 : n - 1) : (combo.active + step + n) % n;
+      renderTemplates();
+    } else if (e.key === "Enter" && combo.active >= 0) {
+      e.preventDefault();
+      chooseTemplate(combo.matches[combo.active]);
+      input.blur();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      input.blur();
+    }
+  });
+  $("templateResults").addEventListener("mousedown", (e) => e.preventDefault());
+  $("templateResults").addEventListener("click", (e) => {
+    const li = e.target.closest("li[data-i]");
+    if (!li) return;
+    chooseTemplate(combo.matches[Number(li.dataset.i)]);
+    input.blur();
   });
 }
 
@@ -650,6 +748,7 @@ async function loadMap() {
 readHash();
 showShortcuts();
 setupEvents();
+setupTemplates();
 await loadMap();
 cleanToMap();
 render();
