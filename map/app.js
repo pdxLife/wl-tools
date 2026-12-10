@@ -460,7 +460,11 @@ let pinnedBonus = null;
 function highlightBonus(bonusId) {
   const b = bonusById.get(bonusId ?? pinnedBonus) ?? null;
   const inBonus = b ? new Set(b.territories) : null;
-  for (const [id, p] of shapes) p.classList.toggle("dim", !!inBonus && !inBonus.has(id));
+  for (const [id, p] of shapes) {
+    p.classList.toggle("dim", !!inBonus && !inBonus.has(id));
+    p.classList.toggle("lit", !!inBonus && inBonus.has(id));
+  }
+  for (const box of $("boxes").children) box.classList.toggle("lit", Number(box.dataset.bonus) === b?.id);
 }
 
 function pinBonus(bonusId) {
