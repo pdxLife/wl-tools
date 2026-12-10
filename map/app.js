@@ -1,6 +1,7 @@
 import { GAMES } from "../picks/picks.js";
 import { TEMPLATES } from "../picks/templates.js";
 import { MAPS } from "./maps/index.js";
+import { KEEP_DAYS, KEY, dropPlan, getPlan, mergeWithSaved, newPlanKey, planId, putPlan, readPlans } from "./plans.js";
 
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -14,8 +15,21 @@ const HINTS = {
   erase: "Click a territory to clear its pick, wasteland, note and arrows.",
 };
 
+const store = (() => {
+  try {
+    const s = window.localStorage;
+    s.getItem("x");
+    return s;
+  } catch {
+    return null;
+  }
+})();
+
 const state = {
   mapId: 7224,
+  gid: null,
+  pl: null,
+  name: "",
   game: "1v1",
   starts: 3,
   picks: [],
@@ -89,7 +103,13 @@ function ids(v) {
 
 function readHash() {
   const raw = location.hash.slice(1) || SAMPLE;
-  const h = new URLSearchParams(raw);
+  let h = new URLSearchParams(raw);
+  const id = planId(h);
+  const saved = id && store ? getPlan(store, id, Date.now()) : null;
+  if (saved && h.has("gid")) h = mergeWithSaved(h, new URLSearchParams(saved.hash));
+  state.gid = /^\d{1,12}$/.test(h.get("gid") || "") ? h.get("gid") : null;
+  state.pl = !state.gid && /^[a-z0-9]{1,16}$/.test(h.get("pl") || "") ? h.get("pl") : null;
+  state.name = saved?.name ?? "";
   state.mapId = /^\d+$/.test(h.get("m") || "") ? Number(h.get("m")) : 7224;
   state.game = GAMES.some((g) => g.id === h.get("g")) ? h.get("g") : "1v1";
   const s = Number(h.get("s"));
@@ -111,7 +131,11 @@ function readHash() {
 }
 
 function writeHash() {
-  const h = new URLSearchParams({ m: state.mapId, g: state.game, s: state.starts });
+  const h = new URLSearchParams({ m: state.mapId });
+  if (state.gid) h.set("gid", state.gid);
+  else if (state.pl) h.set("pl", state.pl);
+  h.set("g", state.game);
+  h.set("s", state.starts);
   if (state.neutral !== null) h.set("na", state.neutral);
   if (state.wasteArmies !== null) h.set("wa", state.wasteArmies);
   if (state.picks.length) h.set("p", state.picks.join("-"));
@@ -289,6 +313,8 @@ function render() {
   $("undo").disabled = !undoStack.length;
   $("redo").disabled = !redoStack.length;
   writeHash();
+  savePlan();
+  renderPlans();
 }
 
 function renderTools() {
@@ -634,6 +660,161 @@ function setupEvents() {
   });
 }
 
+function currentId() {
+  return state.gid ? `g${state.gid}` : state.pl ? `p${state.pl}` : null;
+}
+
+function hasMarks() {
+  return state.picks.length > 0 || state.notes.size > 0 || state.arrows.length > 0 || state.name !== "";
+}
+
+function baseName() {
+  if (chosen) return chosen.name;
+  const fits = templates.filter((t) => t.map === state.mapId && t.game === state.game && t.starts === state.starts);
+  return fits.length === 1 ? fits[0].name : MAP.name;
+}
+
+function defaultTitle(created) {
+  if (state.gid) return `${baseName()} · game ${state.gid}`;
+  return `${baseName()} · ${new Date(created).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+}
+
+function savePlan() {
+  if (!store) return;
+  const now = Date.now();
+  let id = currentId();
+  const saved = id ? getPlan(store, id, now) : null;
+  if (!saved && !hasMarks()) return;
+  if (!id) {
+    state.pl = newPlanKey();
+    id = currentId();
+    writeHash();
+  }
+  const hash = location.hash.slice(1);
+  const created = saved?.created ?? now;
+  const title = state.name || defaultTitle(created);
+  if (saved && saved.hash === hash && saved.name === state.name && saved.title === title) return;
+  putPlan(store, { id, name: state.name, title, map: MAP.name, hash, created, updated: now }, now);
+}
+
+function ago(t) {
+  const min = Math.floor((Date.now() - t) / 60000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h} h ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? "yesterday" : `${d} days ago`;
+}
+
+function renderPlans() {
+  if (!store) {
+    $("planNote").textContent = "This browser doesn't let the page save plans, so keep the link to come back to it.";
+    $("planName").disabled = true;
+    $("planDelete").hidden = true;
+    $("recentCard").hidden = true;
+    return;
+  }
+  const now = Date.now();
+  const plans = readPlans(store, now);
+  const id = currentId();
+  const saved = plans.find((p) => p.id === id);
+  const input = $("planName");
+  if (document.activeElement !== input) input.value = state.name;
+  input.placeholder = defaultTitle(saved?.created ?? now);
+  $("planDelete").disabled = !saved;
+  $("planNote").textContent = saved
+    ? `Saved in this browser ${ago(saved.updated)}. Kept ${KEEP_DAYS} days after your last change.`
+    : `Saved in this browser once you pick, write a note or draw an arrow, and kept ${KEEP_DAYS} days after your last change.`;
+  const list = $("planList");
+  list.textContent = "";
+  for (const p of plans) {
+    const li = document.createElement("li");
+    li.dataset.id = p.id;
+    if (p.id === id) li.className = "current";
+    li.innerHTML = `<button type="button" class="plan-open"><span class="plan-title"></span><span class="plan-sub"></span></button><button type="button" class="icon-btn" aria-label="Delete plan">×</button>`;
+    li.querySelector(".plan-title").textContent = p.title;
+    li.querySelector(".plan-sub").textContent = `${p.map} · ${ago(p.updated)}`;
+    list.appendChild(li);
+  }
+  $("planEmpty").hidden = plans.length > 0;
+}
+
+function openHash(hash) {
+  if (location.hash.slice(1) === hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
+  else location.hash = hash;
+}
+
+let toastTimer = null;
+let toastUndo = null;
+function showToast(text, onUndo) {
+  $("toastText").textContent = text;
+  $("toast").hidden = false;
+  toastUndo = onUndo;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 5000);
+}
+
+function hideToast() {
+  clearTimeout(toastTimer);
+  $("toast").hidden = true;
+  toastUndo = null;
+}
+
+function deletePlan(id) {
+  const gone = dropPlan(store, id, Date.now());
+  if (!gone) return;
+  const wasCurrent = id === currentId();
+  if (wasCurrent) {
+    const before = snap();
+    state.picks = [];
+    state.notes.clear();
+    state.arrows = [];
+    state.from = null;
+    state.name = "";
+    record(before);
+    closeNote();
+    render();
+  } else renderPlans();
+  showToast(`Deleted “${gone.title}”.`, () => {
+    putPlan(store, gone, Date.now());
+    if (wasCurrent) openHash(gone.hash);
+    else renderPlans();
+  });
+}
+
+function setupPlans() {
+  const input = $("planName");
+  input.addEventListener("input", () => {
+    state.name = input.value.trim().slice(0, 60);
+    savePlan();
+    renderPlans();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === "Escape") input.blur();
+  });
+  input.addEventListener("blur", renderPlans);
+  $("planDelete").addEventListener("click", () => {
+    const id = currentId();
+    if (id) deletePlan(id);
+  });
+  $("planList").addEventListener("click", (e) => {
+    const li = e.target.closest("li[data-id]");
+    if (!li) return;
+    if (e.target.closest(".icon-btn")) return deletePlan(li.dataset.id);
+    const plan = getPlan(store, li.dataset.id, Date.now());
+    if (plan && li.dataset.id !== currentId()) openHash(plan.hash);
+  });
+  $("toastUndo").addEventListener("click", () => {
+    const undoIt = toastUndo;
+    hideToast();
+    undoIt?.();
+  });
+  window.addEventListener("storage", (e) => {
+    if (e.key === null || e.key === KEY) renderPlans();
+  });
+}
+
 const LIST_NAMES = { AWP: "AWP", MTL: "MTL", CL: "Clan League" };
 const fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const templates = TEMPLATES.filter((t) => t.map);
@@ -757,6 +938,7 @@ readHash();
 showShortcuts();
 setupEvents();
 setupTemplates();
+setupPlans();
 await loadMap();
 cleanToMap();
 render();
