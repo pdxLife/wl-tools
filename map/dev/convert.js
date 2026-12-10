@@ -106,9 +106,12 @@ function findArmies(root, ids) {
 
 const width = Math.ceil(Math.max(...paths.map((p) => p.box[2])));
 const height = Math.ceil(Math.max(...paths.map((p) => p.box[3])));
+const info = Object.values(map).find((v) => v && typeof v === "object" && Array.isArray(v.Tags) && typeof v.Va === "string");
+if (!info) throw new Error("no map info (name and Tags) in the dump");
 const out = {
-  id: map.W,
-  name: map.Xn?.Va ?? `Map ${map.W}`,
+  id: info.W,
+  name: info.Va,
+  folder: map.W,
   size: [width, height],
   territories,
   bonuses,

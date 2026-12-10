@@ -73,7 +73,7 @@ Draws a war.app map with its bonuses and lets you number your picks, mark wastel
 and arrows to territories, with undo and redo. Open in Pick combinations sends the pick list to the
 picks page as its `p`. Everything is kept after `#`:
 
-- `m`: the map ID, which picks the file in `map/maps/`.
+- `m`: the war.app map ID, as in `war.app/Map/<ID>` and on wl-stats; it picks the file in `map/maps/`.
 - `g`, `s`: the game and starts, as on the picks page; they cap the pick list.
 - `p`: your picks in order, `w`: wastelands, `pk`: the territories you can pick, all territory IDs
   joined with `-`.
@@ -88,8 +88,8 @@ Each map is a module in `map/maps/`, made from war.app's own data:
 1. In a game on the map, paste `map/dev/dump-game.js` into the browser console: it saves the map's
    territories, bonuses and centres. `map/dev/dump-standing.js` saves the armies, wastelands and
    pickable territories.
-2. Download the map drawing the game loads, `https://warappcdn.com/s3/Data/Maps/<map>/<file>.map`
-   (it is in the first dump's `resources`).
+2. Download the map drawing the game loads, `https://warappcdn.com/s3/Data/Maps/<folder>/<file>.map`
+   (it is in the first dump's `resources`; the folder is not the map ID).
 3. Convert them:
 
 ```bash

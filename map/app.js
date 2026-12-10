@@ -2,7 +2,7 @@ import { GAMES } from "../picks/picks.js";
 
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
-const SAMPLE = "m=19785&g=1v1&s=3&na=2&wa=10&w=9-31-32-79-110-123-153&pk=3-21-27-28-29-34-35-42-50-59-76-78-81-82-83-93-100-103-119-152-155-156";
+const SAMPLE = "m=7224&g=1v1&s=3&na=2&wa=10&w=9-31-32-79-110-123-153&pk=3-21-27-28-29-34-35-42-50-59-76-78-81-82-83-93-100-103-119-152-155-156";
 const TOOLS = ["pick", "waste", "note", "arrow", "erase"];
 const HINTS = {
   pick: "Click territories in the order you want them. Click a pick again to remove it.",
@@ -13,7 +13,7 @@ const HINTS = {
 };
 
 const state = {
-  mapId: 19785,
+  mapId: 7224,
   game: "1v1",
   starts: 3,
   picks: [],
@@ -87,7 +87,7 @@ function ids(v) {
 function readHash() {
   const raw = location.hash.slice(1) || SAMPLE;
   const h = new URLSearchParams(raw);
-  state.mapId = /^\d+$/.test(h.get("m") || "") ? Number(h.get("m")) : 19785;
+  state.mapId = /^\d+$/.test(h.get("m") || "") ? Number(h.get("m")) : 7224;
   state.game = GAMES.some((g) => g.id === h.get("g")) ? h.get("g") : "1v1";
   const s = Number(h.get("s"));
   state.starts = Number.isInteger(s) && s >= 1 && s <= 16 ? s : 3;
