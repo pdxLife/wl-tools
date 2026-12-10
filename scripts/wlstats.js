@@ -29,6 +29,8 @@ export function parseTemplateSettings(html) {
   const settings = {};
   for (const [, label, value] of table[1].matchAll(/<tr><td class="muted">([\s\S]*?)<\/td><td>([\s\S]*?)<\/td><\/tr>/g)) {
     settings[decode(label)] = decode(value);
+    const map = value.match(/war\.app\/Map\/(\d+)/);
+    if (map) settings.mapId = Number(map[1]);
   }
   return settings;
 }
@@ -45,5 +47,7 @@ export function toTemplate(entry, settings, maxStarts) {
   if (!(starts >= 1 && starts <= maxStarts(game))) return { skip: `starts: ${starts || "none"}` };
   const moveOrder = MOVE_ORDER[settings["Move order"]];
   if (!moveOrder) return { skip: `move order: ${settings["Move order"] ?? "none"}` };
-  return { template: { id: entry.id, name: entry.name, game, starts, moveOrder, lists: entry.lists } };
+  const template = { id: entry.id, name: entry.name, game, starts, moveOrder, lists: entry.lists };
+  if (settings.mapId) template.map = settings.mapId;
+  return { template };
 }
