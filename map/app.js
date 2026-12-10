@@ -619,6 +619,15 @@ function setupEvents() {
   });
 }
 
+function showShortcuts() {
+  const mac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent);
+  const keys = mac ? ["⌘Z", "⇧⌘Z"] : ["Ctrl+Z", "Ctrl+Y"];
+  $("undoKey").textContent = keys[0];
+  $("redoKey").textContent = keys[1];
+  $("undo").title = `Undo the last change (${keys[0]})`;
+  $("redo").title = `Redo what you undid (${keys[1]})`;
+}
+
 function setTool(tool) {
   if (!TOOLS.includes(tool)) return;
   state.tool = tool;
@@ -639,6 +648,7 @@ async function loadMap() {
 }
 
 readHash();
+showShortcuts();
 setupEvents();
 await loadMap();
 cleanToMap();

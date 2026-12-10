@@ -31,7 +31,7 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .map-layout > .card, .side > .card { margin-bottom: 16px; }
 
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
-.toolbar .chips button kbd { font: inherit; font-size: 11px; opacity: 0.6; margin-left: 4px; }
+.toolbar .chips button kbd, .toolbar .btn kbd { font: inherit; font-size: 11px; opacity: 0.6; margin-left: 4px; }
 .toolbar .spacer { flex: 1; }
 .toolbar .check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--fg-2); cursor: pointer; }
 .zoom { display: inline-flex; gap: 4px; }
