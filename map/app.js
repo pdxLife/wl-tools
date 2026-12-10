@@ -1,6 +1,7 @@
 import { GAMES } from "../picks/picks.js";
 import { TEMPLATES } from "../picks/templates.js";
 import { MAPS } from "./maps/index.js";
+import { renderStrategy, strategyFor } from "../strategy-card.js";
 import { KEEP_DAYS, KEY, dropPlan, getPlan, mergeWithSaved, newPlanKey, planId, putPlan, readPlans } from "./plans.js";
 
 const $ = (id) => document.getElementById(id);
@@ -315,6 +316,7 @@ function render() {
   writeHash();
   savePlan();
   renderPlans();
+  renderStrategy($("strategyCard"), strategyFor(fittingTemplates().map((t) => t.id)));
 }
 
 function renderTools() {
@@ -668,9 +670,13 @@ function hasMarks() {
   return state.picks.length > 0 || state.notes.size > 0 || state.arrows.length > 0 || state.name !== "";
 }
 
+function fittingTemplates() {
+  if (chosen) return [chosen];
+  return templates.filter((t) => t.map === state.mapId && t.game === state.game && t.starts === state.starts);
+}
+
 function baseName() {
-  if (chosen) return chosen.name;
-  const fits = templates.filter((t) => t.map === state.mapId && t.game === state.game && t.starts === state.starts);
+  const fits = fittingTemplates();
   return fits.length === 1 ? fits[0].name : MAP.name;
 }
 

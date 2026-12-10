@@ -429,3 +429,18 @@ td.num { white-space: nowrap; }
 @media (max-width: 400px) {
   th, td { padding-left: 4px; padding-right: 4px; }
 }
+
+.strategy > summary { list-style: none; cursor: pointer; position: relative; padding-right: 24px; }
+.strategy > summary::-webkit-details-marker { display: none; }
+.strategy > summary::after { content: ""; position: absolute; right: 4px; top: 4px; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform 0.15s; }
+.strategy[open] > summary::after { transform: rotate(-135deg); top: 8px; }
+.strategy > summary h2 { margin: 0; }
+.strategy-glance { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.strategy-body { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.55; color: var(--fg-2); }
+.strategy-body p { margin: 0 0 10px; }
+.strategy-body h3 { margin: 0 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.strategy-tips { margin: 0 0 14px; padding-left: 18px; }
+.strategy-tips li { margin-bottom: 6px; }
+.strategy-games { margin: 0 0 14px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.strategy-games li { margin-bottom: 4px; }
+.strategy-more { display: block; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; }

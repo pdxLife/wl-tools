@@ -131,6 +131,9 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 
 .map-source { display: flex; margin-bottom: 12px; }
 .map-source .template-field { flex: 0 1 360px; }
+.strategy-box { margin-bottom: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+.strategy-box[hidden] { display: none; }
+.strategy-box .strategy-body > * { max-width: 80ch; }
 .combo-list li.missing span:first-child { color: var(--muted); }
 
 .plan-name { display: flex; gap: 8px; margin-bottom: 6px; }

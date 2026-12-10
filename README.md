@@ -67,6 +67,23 @@ To refresh the template list:
 npm run templates
 ```
 
+## Strategy tips
+
+When a template is chosen, the picks page and the map planner show its tips from the
+[strategy guide](https://custom.wl-stats.com/strategy#templates) in a folded card: the settings at a
+glance, the cards, the summary, the tips and the games to study, with a link to the full strategy on
+Custom Tournaments. The map planner also finds the template from the map, game and starts when only
+one template fits. The card remembers whether you left it open.
+
+The tips are copied into `picks/strategy.js`. Refresh them after changing the guide:
+
+```
+npm run strategy
+```
+
+Cards are matched to the picks list by template ID, MTL ladder cards by name, and the
+`SAME_AS` list in `scripts/fetch-strategy.js` covers cards whose names differ.
+
 ## Map planner (`map/`)
 
 Draws a war.app map with its bonuses and lets you number your picks, mark wastelands, and pin notes
