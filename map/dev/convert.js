@@ -87,6 +87,11 @@ const bonuses = map.bonuses.map((bo) => {
   };
 }).sort((a, b) => a.id - b.id);
 
+const median = (xs) => xs.sort((a, c) => a - c)[Math.floor(xs.length / 2)];
+const boxed = bonuses.filter((x) => x.box);
+const typical = boxed.length ? [median(boxed.map((x) => x.box[2])), median(boxed.map((x) => x.box[3]))] : null;
+for (const x of boxed) if (x.box[2] > 3 * typical[0] || x.box[3] > 3 * typical[1]) x.box = null;
+
 const distributions = map.distributions
   .filter((x) => x.territories)
   .map((x) => ({ id: x.id, name: x.name, territories: x.territories.slice().sort(byId) }));
