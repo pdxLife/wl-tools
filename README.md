@@ -83,17 +83,13 @@ picks page as its `p`. Everything is kept after `#`:
 
 The userscript could send `m`, `g`, `s`, `p`, `w`, `pk`, `na` and `wa` from a game; it doesn't yet.
 
-Each map is a module in `map/maps/`, made from war.app's own data:
-
-1. In a game on the map, paste `map/dev/dump-game.js` into the browser console: it saves the map's
-   territories, bonuses and centres. `map/dev/dump-standing.js` saves the armies, wastelands and
-   pickable territories.
-2. Download the map drawing the game loads, `https://warappcdn.com/s3/Data/Maps/<folder>/<file>.map`
-   (it is in the first dump's `resources`; the folder is not the map ID).
-3. Convert them:
+Each map is a module in `map/maps/`, made from war.app's own data: the map details its map preview
+loads (territories, centres, neighbours, bonuses, distribution modes) and the map maker's drawing.
+No game or sign-in is needed. Fetch them, then convert:
 
 ```bash
-node map/dev/convert.js <map file> <game dump> > map/maps/<map ID>.js
+node map/dev/fetch.js <folder> <map ID>...
+node map/dev/convert.js <folder>/<map ID>.map <folder>/<map ID>.hex > map/maps/<map ID>.js
 ```
 
 ## Attack odds (`attack/`)
