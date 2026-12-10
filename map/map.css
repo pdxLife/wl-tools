@@ -10,6 +10,8 @@
   --map-arrow: #dc2626;
   --map-hover: #111827;
   --map-open: #16a34a;
+  --map-lit: #f59e0b;
+  --map-lit-edge: #92400e;
 }
 :root[data-theme="dark"] {
   --map-sea: #0f1622;
@@ -23,6 +25,8 @@
   --map-arrow: #f87171;
   --map-hover: #ffffff;
   --map-open: #4ade80;
+  --map-lit: #fbbf24;
+  --map-lit-edge: #fde68a;
 }
 
 body.wide main, body.wide .site-nav { max-width: 1440px; }
@@ -57,12 +61,15 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .terr.closed { fill-opacity: 0.55; }
 .map-frame:not(.colors) .terr.open { fill: color-mix(in srgb, var(--map-open) 45%, var(--map-land)); }
 .open-dot { fill: var(--map-open); stroke: #fff; stroke-width: 1; pointer-events: none; }
-.terr.dim { opacity: 0.35; }
+.terr.dim { opacity: 0.25; }
 .terr:hover, .terr.hot { stroke: var(--map-hover); stroke-width: 1.8; }
 .terr.waste, .colors .terr.b.waste { fill: url(#waste); }
 .terr.from { stroke: var(--map-arrow); stroke-width: 2.4; }
 .terr.picked { fill: color-mix(in srgb, var(--map-pick) 30%, var(--map-land)); }
 .colors .terr.b.picked { fill: color-mix(in srgb, var(--map-pick) 38%, color-mix(in srgb, var(--b) 32%, var(--map-land))); }
+.terr.lit { fill: color-mix(in srgb, var(--map-lit) 70%, var(--map-land)); stroke: var(--map-lit-edge); stroke-width: 1.6; }
+.colors .terr.b.lit { fill: color-mix(in srgb, var(--b) 80%, var(--map-land)); stroke: var(--map-hover); stroke-width: 1.6; }
+.terr.lit.waste { fill: url(#waste); }
 
 .link { stroke: var(--map-link); stroke-width: 1; stroke-dasharray: 3 2; fill: none; pointer-events: none; }
 .bonus-box rect { fill: var(--map-edge); stroke: rgb(0 0 0 / 0.35); stroke-width: 0.5; }
@@ -70,7 +77,9 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .bonus-box text { fill: #fff; font: 700 9px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .colors .bonus-box.light text { fill: #111; }
 .bonus-box { cursor: pointer; }
-.bonus-box.pinned rect { stroke: var(--accent); stroke-width: 1.6; }
+.bonus-box.lit rect { fill: var(--map-lit-edge); stroke: var(--map-lit); stroke-width: 1.6; }
+.colors .bonus-box.lit rect { fill: var(--b, var(--map-edge)); stroke: var(--map-hover); }
+:root[data-theme="dark"] .map-frame:not(.colors) .bonus-box.lit text { fill: #111; }
 
 .army { fill: var(--map-text); font: 600 8px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; paint-order: stroke; stroke: var(--map-halo); stroke-width: 2.2px; }
 .army.waste { fill: var(--map-waste); font-weight: 800; }
