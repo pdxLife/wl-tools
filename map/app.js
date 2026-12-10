@@ -1,0 +1,645 @@
+import { GAMES } from "../picks/picks.js";
+
+const $ = (id) => document.getElementById(id);
+const SVG = "http://www.w3.org/2000/svg";
+const SAMPLE = "m=19785&g=1v1&s=3&na=2&wa=10&w=9-31-32-79-110-123-153&pk=3-21-27-28-29-34-35-42-50-59-76-78-81-82-83-93-100-103-119-152-155-156";
+const TOOLS = ["pick", "waste", "note", "arrow", "erase"];
+const HINTS = {
+  pick: "Click territories in the order you want them. Click a pick again to remove it.",
+  waste: "Click a territory to mark it as a wasteland, or to unmark it.",
+  note: "Click a territory to write a note on it.",
+  arrow: "Click where the arrow starts, then where it goes.",
+  erase: "Click a territory to clear its pick, wasteland, note and arrows.",
+};
+
+const state = {
+  mapId: 19785,
+  game: "1v1",
+  starts: 3,
+  picks: [],
+  waste: new Set(),
+  pickable: null,
+  notes: new Map(),
+  arrows: [],
+  colors: true,
+  neutral: null,
+  wasteArmies: null,
+  tool: "pick",
+  from: null,
+  editing: null,
+};
+
+let MAP = null;
+let byId = new Map();
+let bonusById = new Map();
+let shapes = new Map();
+let view = null;
+const undoStack = [];
+const redoStack = [];
+
+function snap() {
+  return JSON.stringify([state.picks, [...state.waste], [...state.notes], state.arrows]);
+}
+
+function record(before) {
+  if (snap() === before) return;
+  undoStack.push(before);
+  if (undoStack.length > 200) undoStack.shift();
+  redoStack.length = 0;
+}
+
+function undo() {
+  const before = undoStack.pop();
+  if (!before) return;
+  redoStack.push(snap());
+  restore(before);
+}
+
+function redo() {
+  const after = redoStack.pop();
+  if (!after) return;
+  undoStack.push(snap());
+  restore(after);
+}
+
+function restore(saved) {
+  const [picks, waste, notes, arrows] = JSON.parse(saved);
+  state.picks = picks;
+  state.waste = new Set(waste);
+  state.notes = new Map(notes);
+  state.arrows = arrows;
+  state.from = null;
+  if (state.editing !== null) closeNote();
+  render();
+}
+
+function el(name, attrs = {}, parent) {
+  const e = document.createElementNS(SVG, name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function ids(v) {
+  return (v || "").split("-").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+}
+
+function readHash() {
+  const raw = location.hash.slice(1) || SAMPLE;
+  const h = new URLSearchParams(raw);
+  state.mapId = /^\d+$/.test(h.get("m") || "") ? Number(h.get("m")) : 19785;
+  state.game = GAMES.some((g) => g.id === h.get("g")) ? h.get("g") : "1v1";
+  const s = Number(h.get("s"));
+  state.starts = Number.isInteger(s) && s >= 1 && s <= 16 ? s : 3;
+  state.picks = [...new Set(ids(h.get("p")))];
+  state.waste = new Set(ids(h.get("w")));
+  state.pickable = h.has("pk") ? new Set(ids(h.get("pk"))) : null;
+  state.notes = new Map();
+  for (const n of h.getAll("t")) {
+    const at = n.indexOf(":");
+    const id = Number(n.slice(0, at));
+    if (at > 0 && id > 0) state.notes.set(id, n.slice(at + 1).slice(0, 120));
+  }
+  state.arrows = (h.get("a") || "").split(",").map((pair) => pair.split("_").map(Number)).filter((p) => p.length === 2 && p.every((n) => n > 0) && p[0] !== p[1]);
+  state.colors = h.get("c") !== "0";
+  const na = Number(h.get("na")), wa = Number(h.get("wa"));
+  state.neutral = h.has("na") && Number.isInteger(na) && na >= 0 ? na : null;
+  state.wasteArmies = h.has("wa") && Number.isInteger(wa) && wa >= 0 ? wa : null;
+}
+
+function writeHash() {
+  const h = new URLSearchParams({ m: state.mapId, g: state.game, s: state.starts });
+  if (state.neutral !== null) h.set("na", state.neutral);
+  if (state.wasteArmies !== null) h.set("wa", state.wasteArmies);
+  if (state.picks.length) h.set("p", state.picks.join("-"));
+  if (state.waste.size) h.set("w", [...state.waste].sort((a, b) => a - b).join("-"));
+  if (state.pickable) h.set("pk", [...state.pickable].sort((a, b) => a - b).join("-"));
+  if (state.arrows.length) h.set("a", state.arrows.map((p) => p.join("_")).join(","));
+  for (const [id, text] of state.notes) h.append("t", `${id}:${text}`);
+  if (!state.colors) h.set("c", "0");
+  history.replaceState(null, "", "#" + h.toString());
+}
+
+function cleanToMap() {
+  const known = (id) => byId.has(id);
+  state.picks = state.picks.filter(known).slice(0, maxPicks());
+  state.waste = new Set([...state.waste].filter(known));
+  if (state.pickable) state.pickable = new Set([...state.pickable].filter(known));
+  state.notes = new Map([...state.notes].filter(([id]) => known(id)));
+  state.arrows = state.arrows.filter(([a, b]) => known(a) && known(b));
+}
+
+function maxPicks() {
+  const players = GAMES.find((g) => g.id === state.game).players;
+  return Math.min(players * state.starts, 16);
+}
+
+function colorOf(t) {
+  for (const b of t.bonuses) {
+    const c = bonusById.get(b)?.color;
+    if (c) return c;
+  }
+  return null;
+}
+
+function bonusLabel(t) {
+  return t.bonuses.map((b) => bonusById.get(b)).filter(Boolean).map((b) => `${b.name} +${b.value}`).join(", ");
+}
+
+function buildMap() {
+  const [w, h] = MAP.size;
+  view = { x: -4, y: -4, w: w + 8, h: h + 8 };
+  const lands = $("lands");
+  lands.textContent = "";
+  shapes = new Map();
+  for (const t of MAP.territories) {
+    const p = el("path", { d: t.d, class: "terr", "data-id": t.id }, lands);
+    const c = colorOf(t);
+    if (c) p.classList.add("b"), p.style.setProperty("--b", c);
+    shapes.set(t.id, p);
+  }
+  const links = $("links");
+  links.textContent = "";
+  for (const [x1, y1, x2, y2] of MAP.lines) el("line", { x1, y1, x2, y2, class: "link" }, links);
+  const boxes = $("boxes");
+  boxes.textContent = "";
+  for (const b of MAP.bonuses) {
+    if (!b.box) continue;
+    const [x, y, bw, bh] = b.box;
+    const g = el("g", { class: "bonus-box", "data-bonus": b.id }, boxes);
+    if (b.color) g.style.setProperty("--b", b.color);
+    el("rect", { x, y, width: bw, height: bh, rx: 1.2 }, g);
+    const text = el("text", { x: x + bw / 2, y: y + bh / 2 + 0.4 }, g);
+    text.style.fontSize = `${Math.max(5, bh * 0.82)}px`;
+    text.textContent = b.value;
+  }
+  const legend = $("legend");
+  legend.textContent = "";
+  for (const b of [...MAP.bonuses].sort((a, c) => c.value - a.value || a.name.localeCompare(c.name))) {
+    const li = document.createElement("li");
+    li.dataset.bonus = b.id;
+    if (b.color) li.style.setProperty("--b", b.color);
+    li.innerHTML = `<span class="sw"></span><span></span><span class="val">+${b.value}</span>`;
+    const open = state.pickable ? b.territories.filter((t) => state.pickable.has(t)).length : 0;
+    li.children[1].textContent = `${b.name} (${b.territories.length})${open ? ` · ${open} to pick` : ""}`;
+    legend.appendChild(li);
+  }
+  $("mapName").textContent = MAP.name;
+  document.title = `${MAP.name} – Map planner`;
+  applyView();
+}
+
+function applyView() {
+  $("map").setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+}
+
+function zoom(factor, cx, cy) {
+  const [w, h] = MAP.size;
+  const fullW = w + 8, fullH = h + 8;
+  const nw = Math.min(fullW, Math.max(fullW / 10, view.w / factor));
+  const k = nw / view.w;
+  const px = cx ?? view.x + view.w / 2, py = cy ?? view.y + view.h / 2;
+  view = { x: px - (px - view.x) * k, y: py - (py - view.y) * k, w: nw, h: view.h * k };
+  clampView();
+  applyView();
+}
+
+function clampView() {
+  const [w, h] = MAP.size;
+  view.x = Math.min(Math.max(view.x, -4), w + 4 - view.w);
+  view.y = Math.min(Math.max(view.y, -4), h + 4 - view.h);
+}
+
+function toMap(evt) {
+  const r = $("map").getBoundingClientRect();
+  return [view.x + ((evt.clientX - r.left) / r.width) * view.w, view.y + ((evt.clientY - r.top) / r.height) * view.h];
+}
+
+function centre(id) {
+  return byId.get(id).c;
+}
+
+function render() {
+  const picked = new Map(state.picks.map((id, i) => [id, i + 1]));
+  for (const [id, p] of shapes) {
+    p.classList.toggle("waste", state.waste.has(id));
+    p.classList.toggle("picked", picked.has(id));
+    p.classList.toggle("from", state.from === id);
+    p.classList.toggle("open", !!state.pickable?.has(id));
+    p.classList.toggle("closed", !!state.pickable && !state.pickable.has(id));
+  }
+  $("frame").classList.toggle("colors", state.colors);
+
+  const armies = $("armies");
+  armies.textContent = "";
+  for (const t of MAP.territories) {
+    if (picked.has(t.id)) continue;
+    const [cx, cy] = t.c;
+    if (state.pickable?.has(t.id)) {
+      el("circle", { cx, cy, r: 3.6, class: "open-dot" }, armies);
+      continue;
+    }
+    const waste = state.waste.has(t.id);
+    const n = waste ? state.wasteArmies : state.neutral;
+    if (n === null) continue;
+    const [x, y] = t.c;
+    el("text", { x, y, class: waste ? "army waste" : "army" }, armies).textContent = n;
+  }
+
+  const arrows = $("arrows");
+  arrows.textContent = "";
+  for (const [a, b] of state.arrows) {
+    const [x1, y1] = centre(a), [x2, y2] = centre(b);
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+    const sx = x1 + ux * 6, sy = y1 + uy * 6, ex = x2 - ux * 7, ey = y2 - uy * 7;
+    const bend = Math.min(30, len * 0.15);
+    const mx = (sx + ex) / 2 - uy * bend, my = (sy + ey) / 2 + ux * bend;
+    el("path", { d: `M${sx} ${sy}Q${mx} ${my} ${ex} ${ey}`, class: "arrow" }, arrows);
+  }
+
+  const badges = $("badges");
+  badges.textContent = "";
+  for (const [id] of state.notes) {
+    const [x, y] = centre(id);
+    const g = el("g", { class: "note-pin", transform: `translate(${x + 5} ${y - 12})` }, badges);
+    el("path", { d: "M0 0h7v6h-4l-3 3z" }, g);
+  }
+  for (const [id, n] of picked) {
+    const [x, y] = centre(id);
+    const g = el("g", { class: "pick-badge" }, badges);
+    el("circle", { cx: x, cy: y, r: 6.5 }, g);
+    el("text", { x, y: y + 0.3 }, g).textContent = n;
+  }
+
+  renderPickList();
+  renderNotes();
+  renderTools();
+  $("undo").disabled = !undoStack.length;
+  $("redo").disabled = !redoStack.length;
+  writeHash();
+}
+
+function renderTools() {
+  for (const b of $("tools").children) b.classList.toggle("on", b.dataset.tool === state.tool);
+  $("frame").dataset.tool = state.tool;
+  $("colors").checked = state.colors;
+  $("hint").textContent = state.tool === "arrow" && state.from ? `Now click where the arrow from ${byId.get(state.from).name} goes. Esc cancels.` : HINTS[state.tool];
+}
+
+function renderPickList() {
+  const list = $("pickList");
+  list.textContent = "";
+  state.picks.forEach((id, i) => {
+    const t = byId.get(id);
+    const li = document.createElement("li");
+    li.draggable = true;
+    li.dataset.index = i;
+    li.dataset.id = id;
+    li.innerHTML = `<span class="no">${i + 1}</span><span class="name"></span><button type="button" class="icon-btn" aria-label="Remove">×</button>`;
+    li.querySelector(".name").textContent = t.name;
+    const bonus = document.createElement("span");
+    bonus.className = "bonus";
+    bonus.textContent = bonusLabel(t);
+    li.querySelector(".name").append(" ", bonus);
+    list.appendChild(li);
+  });
+  $("pickEmpty").hidden = state.picks.length > 0;
+  $("pickCount").textContent = `${state.picks.length} of ${maxPicks()} · ${GAMES.find((g) => g.id === state.game).label}, ${state.starts} starts`;
+  $("toPicks").disabled = !state.picks.length;
+}
+
+function renderNotes() {
+  const list = $("noteList");
+  list.textContent = "";
+  for (const [id, text] of state.notes) {
+    const li = document.createElement("li");
+    li.dataset.id = id;
+    li.innerHTML = `<b></b><span class="text"></span><button type="button" class="icon-btn" aria-label="Delete note">×</button>`;
+    li.querySelector("b").textContent = byId.get(id).name;
+    li.querySelector(".text").textContent = text;
+    list.appendChild(li);
+  }
+  $("noteEmpty").hidden = state.notes.size > 0 || state.editing !== null;
+}
+
+function openNote(id) {
+  state.editing = id;
+  $("noteForm").hidden = false;
+  $("noteLabel").textContent = `Note on ${byId.get(id).name}`;
+  $("noteText").value = state.notes.get(id) || "";
+  $("noteText").focus();
+  renderNotes();
+}
+
+function closeNote() {
+  state.editing = null;
+  $("noteForm").hidden = true;
+  renderNotes();
+}
+
+function clickTerritory(id) {
+  const before = snap();
+  switch (state.tool) {
+    case "pick": {
+      const at = state.picks.indexOf(id);
+      if (at >= 0) state.picks.splice(at, 1);
+      else if (state.pickable && !state.pickable.has(id)) return flash(`${byId.get(id).name} isn't one of the territories you can pick in this game.`);
+      else if (state.picks.length < maxPicks()) state.picks.push(id);
+      else return flash(`Your list is full: ${maxPicks()} picks is the most that can matter in this game.`);
+      break;
+    }
+    case "waste":
+      state.waste.has(id) ? state.waste.delete(id) : state.waste.add(id);
+      break;
+    case "note":
+      openNote(id);
+      break;
+    case "arrow":
+      if (state.from === null) state.from = id;
+      else if (state.from === id) state.from = null;
+      else {
+        const dup = state.arrows.findIndex(([a, b]) => a === state.from && b === id);
+        if (dup >= 0) state.arrows.splice(dup, 1);
+        else state.arrows.push([state.from, id]);
+        state.from = null;
+      }
+      break;
+    case "erase":
+      state.picks = state.picks.filter((p) => p !== id);
+      state.waste.delete(id);
+      state.notes.delete(id);
+      state.arrows = state.arrows.filter(([a, b]) => a !== id && b !== id);
+      break;
+  }
+  record(before);
+  render();
+}
+
+let flashTimer = null;
+function flash(text) {
+  $("hint").textContent = text;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(renderTools, 2500);
+}
+
+function showTip(evt, html) {
+  const tip = $("tip");
+  tip.innerHTML = html;
+  tip.hidden = false;
+  const r = $("frame").getBoundingClientRect();
+  let x = evt.clientX - r.left + 14, y = evt.clientY - r.top + 14;
+  if (x + tip.offsetWidth > r.width) x = evt.clientX - r.left - tip.offsetWidth - 10;
+  if (y + tip.offsetHeight > r.height) y = evt.clientY - r.top - tip.offsetHeight - 10;
+  tip.style.left = `${x}px`;
+  tip.style.top = `${y}px`;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+}
+
+function territoryTip(id) {
+  const t = byId.get(id);
+  const lines = [`<b>${esc(t.name)}</b>`];
+  const bonus = bonusLabel(t);
+  if (bonus) lines.push(`<span class="muted">${esc(bonus)}</span>`);
+  const waste = state.waste.has(id);
+  const armies = waste ? state.wasteArmies : state.neutral;
+  if (state.pickable?.has(id)) lines.push(`<span class="muted">You can pick it</span>`);
+  else if (waste) lines.push(`<span class="muted">Wasteland${armies !== null ? `, ${armies} armies` : ""}</span>`);
+  else if (armies !== null) lines.push(`<span class="muted">${armies} neutral armies</span>`);
+  const at = state.picks.indexOf(id);
+  if (at >= 0) lines.push(`<span class="muted">Your pick ${at + 1}</span>`);
+  if (state.notes.has(id)) lines.push(`📝 ${esc(state.notes.get(id))}`);
+  return lines.join("");
+}
+
+function highlightBonus(bonusId) {
+  const b = bonusId ? bonusById.get(bonusId) : null;
+  const inBonus = b ? new Set(b.territories) : null;
+  for (const [id, p] of shapes) p.classList.toggle("dim", !!inBonus && !inBonus.has(id));
+}
+
+function setupEvents() {
+  const frame = $("frame"), svg = $("map");
+  let down = null;
+  svg.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    down = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false, id: e.pointerId };
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!down || e.pointerId !== down.id) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (!down.moved && Math.hypot(dx, dy) < 5) return;
+    if (!down.moved) svg.setPointerCapture(e.pointerId);
+    down.moved = true;
+    frame.classList.add("panning");
+    const r = svg.getBoundingClientRect();
+    view.x = down.vx - (dx / r.width) * view.w;
+    view.y = down.vy - (dy / r.height) * view.h;
+    clampView();
+    applyView();
+  });
+  window.addEventListener("pointerup", (e) => {
+    if (!down || e.pointerId !== down.id) return;
+    const wasPan = down.moved;
+    down = null;
+    frame.classList.remove("panning");
+    if (wasPan) return;
+    const target = document.elementFromPoint(e.clientX, e.clientY);
+    const id = Number(target?.closest?.(".terr")?.dataset.id);
+    if (id) clickTerritory(id);
+  });
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const [x, y] = toMap(e);
+    zoom(Math.exp(-e.deltaY * 0.0015), x, y);
+  }, { passive: false });
+  svg.addEventListener("pointermove", (e) => {
+    if (down?.moved) return ($("tip").hidden = true);
+    const terr = e.target.closest(".terr");
+    const box = e.target.closest(".bonus-box");
+    if (terr) showTip(e, territoryTip(Number(terr.dataset.id)));
+    else if (box) {
+      const b = bonusById.get(Number(box.dataset.bonus));
+      showTip(e, `<b>${esc(b.name)}</b><span class="muted">+${b.value}, ${b.territories.length} territories</span>`);
+    } else $("tip").hidden = true;
+  });
+  svg.addEventListener("pointerover", (e) => {
+    const box = e.target.closest(".bonus-box");
+    if (box) highlightBonus(Number(box.dataset.bonus));
+  });
+  svg.addEventListener("pointerout", (e) => {
+    if (e.target.closest(".bonus-box")) highlightBonus(null);
+  });
+  svg.addEventListener("pointerleave", () => ($("tip").hidden = true));
+
+  $("zoomIn").addEventListener("click", () => zoom(1.5));
+  $("zoomOut").addEventListener("click", () => zoom(1 / 1.5));
+  $("zoomReset").addEventListener("click", () => {
+    view = { x: -4, y: -4, w: MAP.size[0] + 8, h: MAP.size[1] + 8 };
+    applyView();
+  });
+
+  $("tools").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    setTool(b.dataset.tool);
+  });
+  $("colors").addEventListener("change", (e) => {
+    state.colors = e.target.checked;
+    render();
+  });
+  document.addEventListener("keydown", (e) => {
+    const key = e.key.toLowerCase();
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && (key === "z" || (key === "y" && !e.shiftKey)) && !e.target.closest("input, textarea")) {
+      e.preventDefault();
+      if (key === "z" && !e.shiftKey) undo();
+      else redo();
+      return;
+    }
+    if (e.target.closest("input, textarea, select")) {
+      if (e.key === "Escape") closeNote();
+      return;
+    }
+    const n = Number(e.key);
+    if (n >= 1 && n <= TOOLS.length && !e.metaKey && !e.ctrlKey && !e.altKey) setTool(TOOLS[n - 1]);
+    if (e.key === "Escape" && state.from !== null) {
+      state.from = null;
+      render();
+    }
+  });
+
+  const list = $("pickList");
+  let dragFrom = null;
+  list.addEventListener("dragstart", (e) => {
+    const li = e.target.closest("li");
+    dragFrom = Number(li.dataset.index);
+    li.classList.add("dragging");
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(dragFrom));
+  });
+  list.addEventListener("dragend", () => {
+    dragFrom = null;
+    for (const li of list.children) li.classList.remove("dragging", "over");
+  });
+  list.addEventListener("dragover", (e) => {
+    const li = e.target.closest("li");
+    if (!li || dragFrom === null) return;
+    e.preventDefault();
+    for (const x of list.children) x.classList.toggle("over", x === li);
+  });
+  list.addEventListener("drop", (e) => {
+    const li = e.target.closest("li");
+    if (!li || dragFrom === null) return;
+    e.preventDefault();
+    const to = Number(li.dataset.index);
+    const before = snap();
+    const [moved] = state.picks.splice(dragFrom, 1);
+    state.picks.splice(to, 0, moved);
+    dragFrom = null;
+    record(before);
+    render();
+  });
+  list.addEventListener("click", (e) => {
+    if (!e.target.closest(".icon-btn")) return;
+    const id = Number(e.target.closest("li").dataset.id);
+    const before = snap();
+    state.picks = state.picks.filter((p) => p !== id);
+    record(before);
+    render();
+  });
+  const hotFromList = (e, on) => {
+    const li = e.target.closest("li[data-id]");
+    if (!li) return;
+    shapes.get(Number(li.dataset.id))?.classList.toggle("hot", on);
+  };
+  for (const ul of [list, $("noteList")]) {
+    ul.addEventListener("pointerover", (e) => hotFromList(e, true));
+    ul.addEventListener("pointerout", (e) => hotFromList(e, false));
+  }
+
+  $("noteForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = $("noteText").value.trim();
+    const before = snap();
+    if (text) state.notes.set(state.editing, text);
+    else state.notes.delete(state.editing);
+    record(before);
+    closeNote();
+    render();
+  });
+  $("noteCancel").addEventListener("click", closeNote);
+  $("noteList").addEventListener("click", (e) => {
+    const li = e.target.closest("li");
+    if (!li) return;
+    const id = Number(li.dataset.id);
+    if (e.target.closest(".icon-btn")) {
+      const before = snap();
+      state.notes.delete(id);
+      record(before);
+      render();
+    } else openNote(id);
+  });
+
+  $("legend").addEventListener("pointerover", (e) => {
+    const li = e.target.closest("li");
+    if (li) highlightBonus(Number(li.dataset.bonus));
+  });
+  $("legend").addEventListener("pointerleave", () => highlightBonus(null));
+
+  $("toPicks").addEventListener("click", () => {
+    const names = state.picks.map((id) => byId.get(id).name.replace(/\|/g, ""));
+    const h = new URLSearchParams({ g: state.game, s: state.starts, p: names.join("|") });
+    window.open(`../picks/#${h.toString()}`, "_blank", "noopener");
+  });
+  $("clearAll").addEventListener("click", () => {
+    if (!confirm("Clear all picks, wastelands, notes and arrows?")) return;
+    const before = snap();
+    state.picks = [];
+    state.waste.clear();
+    state.notes.clear();
+    state.arrows = [];
+    state.from = null;
+    record(before);
+    closeNote();
+    render();
+  });
+  $("undo").addEventListener("click", undo);
+  $("redo").addEventListener("click", redo);
+  window.addEventListener("hashchange", async () => {
+    const before = state.mapId;
+    undoStack.length = 0;
+    redoStack.length = 0;
+    readHash();
+    if (state.mapId !== before) await loadMap();
+    cleanToMap();
+    render();
+  });
+}
+
+function setTool(tool) {
+  if (!TOOLS.includes(tool)) return;
+  state.tool = tool;
+  if (tool !== "arrow") state.from = null;
+  render();
+}
+
+async function loadMap() {
+  try {
+    ({ MAP } = await import(`./maps/${state.mapId}.js`));
+  } catch {
+    $("hint").textContent = `Map ${state.mapId} isn't on this page yet.`;
+    throw new Error(`no map ${state.mapId}`);
+  }
+  byId = new Map(MAP.territories.map((t) => [t.id, t]));
+  bonusById = new Map(MAP.bonuses.map((b) => [b.id, b]));
+  buildMap();
+}
+
+readHash();
+setupEvents();
+await loadMap();
+cleanToMap();
+render();

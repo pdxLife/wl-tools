@@ -67,6 +67,35 @@ To refresh the template list:
 npm run templates
 ```
 
+## Map planner (`map/`)
+
+Draws a war.app map with its bonuses and lets you number your picks, mark wastelands, and pin notes
+and arrows to territories, with undo and redo. Open in Pick combinations sends the pick list to the
+picks page as its `p`. Everything is kept after `#`:
+
+- `m`: the map ID, which picks the file in `map/maps/`.
+- `g`, `s`: the game and starts, as on the picks page; they cap the pick list.
+- `p`: your picks in order, `w`: wastelands, `pk`: the territories you can pick, all territory IDs
+  joined with `-`.
+- `na`, `wa`: the armies on neutrals and on wastelands.
+- `a`: arrows as `from_to` pairs joined with `,`; `t`: a note as `id:text`, once per note; `c=0`:
+  plain territories instead of bonus colours.
+
+The userscript could send `m`, `g`, `s`, `p`, `w`, `pk`, `na` and `wa` from a game; it doesn't yet.
+
+Each map is a module in `map/maps/`, made from war.app's own data:
+
+1. In a game on the map, paste `map/dev/dump-game.js` into the browser console: it saves the map's
+   territories, bonuses and centres. `map/dev/dump-standing.js` saves the armies, wastelands and
+   pickable territories.
+2. Download the map drawing the game loads, `https://warappcdn.com/s3/Data/Maps/<map>/<file>.map`
+   (it is in the first dump's `resources`).
+3. Convert them:
+
+```bash
+node map/dev/convert.js <map file> <game dump> > map/maps/<map ID>.js
+```
+
 ## Attack odds (`attack/`)
 
 The chance that an attack takes a territory, how many armies move in or are left on each side if
