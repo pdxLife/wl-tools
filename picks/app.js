@@ -1,6 +1,7 @@
 import { GAMES, combinations, listLengths, lostTogether, maskOf, maxStarts, regionReport, resultFor } from "./picks.js";
 import { readSettings } from "./settings.js";
 import { FETCHED, TEMPLATES } from "./templates.js";
+import { renderStrategy, strategyFor } from "../strategy-card.js";
 
 const REGIONS = ["A", "B", "C", "D"];
 const LIST_NAMES = { AWP: "AWP", MTL: "MTL", CL: "Clan League" };
@@ -236,6 +237,7 @@ function renderSetup() {
     ? `${esc(t.name)}: ${t.game}, ${t.starts} starts, ${t.moveOrder} move order. <a href="https://custom.wl-stats.com/templates/${t.id}">Settings on wl-stats</a>, read ${FETCHED}.`
     : "";
   $("templateNote").hidden = !t;
+  renderStrategy($("strategyCard"), t ? strategyFor([t.id]) : null);
   $("game").innerHTML = GAMES.map((g) => `<option value="${g.id}"${g.id === state.game ? " selected" : ""}>${g.label}</option>`).join("");
   fillSelect($("starts"), Array.from({ length: maxStarts(players()) }, (_, i) => i + 1), state.starts);
   fillSelect($("listLength"), listLengths(state.starts, players()), state.listLength);
