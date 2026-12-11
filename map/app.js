@@ -385,8 +385,10 @@ function clickTerritory(id) {
       const at = state.picks.indexOf(id);
       if (at >= 0) state.picks.splice(at, 1);
       else if (state.pickable && !state.pickable.has(id)) return flash(`${byId.get(id).name} isn't one of the territories you can pick in this game.`);
-      else if (state.picks.length < maxPicks()) state.picks.push(id);
-      else return flash(`Your list is full: ${maxPicks()} picks is the most that can matter in this game.`);
+      else if (state.picks.length < maxPicks()) {
+        state.picks.push(id);
+        if (pinnedBonus !== null) pinBonus(pinnedBonus);
+      } else return flash(`Your list is full: ${maxPicks()} picks is the most that can matter in this game.`);
       break;
     }
     case "waste":
