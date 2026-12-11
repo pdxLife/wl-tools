@@ -385,10 +385,9 @@ function clickTerritory(id) {
       const at = state.picks.indexOf(id);
       if (at >= 0) state.picks.splice(at, 1);
       else if (state.pickable && !state.pickable.has(id)) return flash(`${byId.get(id).name} isn't one of the territories you can pick in this game.`);
-      else if (state.picks.length < maxPicks()) {
-        state.picks.push(id);
-        if (pinnedBonus !== null) pinBonus(pinnedBonus);
-      } else return flash(`Your list is full: ${maxPicks()} picks is the most that can matter in this game.`);
+      else if (state.picks.length < maxPicks()) state.picks.push(id);
+      else return flash(`Your list is full: ${maxPicks()} picks is the most that can matter in this game.`);
+      clearPinnedBonus();
       break;
     }
     case "waste":
@@ -408,6 +407,7 @@ function clickTerritory(id) {
       }
       break;
     case "erase":
+      if (state.picks.includes(id)) clearPinnedBonus();
       state.picks = state.picks.filter((p) => p !== id);
       state.waste.delete(id);
       state.notes.delete(id);
@@ -473,6 +473,10 @@ function pinBonus(bonusId) {
   pinnedBonus = pinnedBonus === bonusId ? null : bonusId;
   for (const node of document.querySelectorAll("#boxes .bonus-box, #legend li")) node.classList.toggle("pinned", Number(node.dataset.bonus) === pinnedBonus);
   highlightBonus(null);
+}
+
+function clearPinnedBonus() {
+  if (pinnedBonus !== null) pinBonus(pinnedBonus);
 }
 
 function boxTip(b) {
@@ -610,6 +614,7 @@ function setupEvents() {
     const id = Number(e.target.closest("li").dataset.id);
     const before = snap();
     state.picks = state.picks.filter((p) => p !== id);
+    clearPinnedBonus();
     record(before);
     render();
   });
