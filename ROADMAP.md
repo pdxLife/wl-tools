@@ -33,24 +33,27 @@ Done: plan the opponent's expansion and compare it with yours.
 
 ## 3. Suggest expansion
 
-A button that fills the turns with the best plan it finds, for you or the opponent, which you can
-then edit like any plan.
+Done: a button that fills the turns with the best plan it finds, for you or the opponent, which you
+can then edit like any plan.
 
-- [ ] A search, not a trained model: with no luck and straight rounding (many AWP and MTL templates
+- [x] A search, not a trained model: with no luck and straight rounding (many AWP and MTL templates
       are 0% SR), expansion against neutrals is deterministic, so trying take orders and keeping the
       best is exact and explainable. Training would need many games or a full game simulator, and
       couldn't say why it chose a plan.
-- [ ] Goals to choose from: the highest income by turn N, the most armies by turn N, or the earliest
+- [x] Goals to choose from: the highest income by turn N, the most armies by turn N, or the earliest
       turn a chosen bonus is finished.
-- [ ] Beam search turn by turn: keep the few hundred best positions and expand each with realistic
-      moves (pushes into a nearby bonus, single takes on the border) rather than every subset of
-      takes. Uses the deployment model from step 1 (`simulate` in `map/sim.js`).
-- [ ] Runs in a Web Worker so the page stays responsive; about 5 turns ahead in around a second, with
-      no network requests.
-- [ ] "Best" is against neutrals only. It doesn't plan around the opponent's moves; the comparison
+- [x] Beam search turn by turn: keep the 120 best positions and extend each with up to 5 takes from
+      its 8 most promising border territories (by income per army left in their bonus) rather than
+      every subset of takes. Uses the deployment model from step 1 (`playTurn` in `map/sim.js`).
+- [x] Runs in a Web Worker so the page stays responsive; 5 turns ahead in under a second, with no
+      network requests.
+- [x] "Best" is against neutrals only. It doesn't plan around the opponent's moves; the comparison
       from step 2 shows where the two plans meet.
 - [ ] Check it against the games to study in the strategy tips: does it find openings close to what
-      strong players chose?
+      strong players chose? The pages can't fetch those games, so this needs doing by hand. Checked
+      so far against a search 50 to 100 times wider on Medium Earth and Belarus: the same income or
+      armies in 39 of 40 cases (the miss: 23 income instead of 25 after 5 turns from three 5-army
+      starts).
 
 ## Not planned
 

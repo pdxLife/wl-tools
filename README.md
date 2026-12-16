@@ -135,6 +135,16 @@ on each, the bonuses both plans reach into with who finishes first, and the terr
 with who gets there first. Each plan expands as if the other weren't there: it shows who
 out-expands whom, not who wins a fight where they meet.
 
+Suggest expansion fills the turns with the best plan it finds, for whichever side the switch shows.
+Choose a goal: the most income or the most armies by a turn (armies count income not yet deployed),
+or finishing a chosen bonus as soon as possible. It keeps the turns before the chosen one and plans
+from there, and Undo puts your plan back. It's a beam search (`map/suggest.js`) run in a Web Worker:
+turn by turn it keeps the 120 best positions, each extended by up to 5 takes from its 8 most
+promising border territories, and every turn must be covered in full by the deployment model above.
+It's exact for the sums the page uses but not exhaustive: against a search 50 to 100 times wider it
+found the same result in 39 of 40 test cases, each in under a second. It plans against neutrals
+only, not around other players' moves.
+
 Before picking the Take tool works too: your first picks, as many as the game's starts, count as
 your starts, and Armies on starts (`sa`) sets their armies. The Assume tool marks where you think
 another player starts, drawn dashed in the opponent's colour when there's only one, else grey. A take there

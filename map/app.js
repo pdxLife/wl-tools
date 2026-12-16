@@ -727,7 +727,7 @@ function renderExpansion(sim) {
   $("turnEmpty").textContent = `Choose a turn, then click the neutral territories ${opp ? `${who} would` : "you'd"} take on it.`;
   $("clearTakes").disabled = !takes.length;
   $("simTotal").textContent = sim?.turns.length ? `After turn ${sim.turns.length}: ${sim.owned.size} territories, income ${sim.income}.` : "";
-  if (!sim) return;
+  if (!sim) return renderSuggest(null, []);
 
   $("nearTitle").textContent = `Bonuses near ${who}`;
   $("nearEmpty").textContent = `No bonuses next to ${opp ? "their" : "your"} territories.`;
@@ -745,6 +745,110 @@ function renderExpansion(sim) {
     nearList.appendChild(li);
   }
   $("nearEmpty").hidden = near.length > 0;
+  renderSuggest(sim, near);
+}
+
+const sg = { goal: "income", bonus: null, turns: 5, worker: null, job: 0, busy: false, note: "", miss: false, options: "" };
+
+function suggestBonuses(sim, near) {
+  const others = plan().others;
+  const open = MAP.bonuses.filter((b) => b.value > 0 && b.territories.length && !b.territories.every((t) => sim.owned.has(t)) && !b.territories.some((t) => others.has(t)));
+  const close = near.filter((n) => !n.blocked).map((n) => n.bonus).filter((b) => open.includes(b));
+  const rest = open.filter((b) => !close.includes(b)).sort((a, b) => a.name.localeCompare(b.name));
+  return [close, rest];
+}
+
+function renderSuggest(sim, near) {
+  $("sgGoal").value = sg.goal;
+  $("sgBonusLabel").hidden = sg.goal !== "bonus";
+  if (document.activeElement !== $("sgTurns")) $("sgTurns").value = sg.turns;
+  const groups = sim ? suggestBonuses(sim, near) : [[], []];
+  const key = groups.map((g) => g.map((b) => b.id).join("-")).join("|");
+  const select = $("sgBonus");
+  if (key !== sg.options) {
+    sg.options = key;
+    select.textContent = "";
+    for (const [label, list] of [["Near", groups[0]], ["Further", groups[1]]]) {
+      if (!list.length) continue;
+      const g = document.createElement("optgroup");
+      g.label = label;
+      for (const b of list) g.appendChild(new Option(`${b.name} ${signed(b.value)}`, b.id));
+      select.appendChild(g);
+    }
+  }
+  const ids = groups.flat().map((b) => b.id);
+  if (!ids.includes(sg.bonus)) sg.bonus = ids[0] ?? null;
+  if (sg.bonus !== null) select.value = sg.bonus;
+  const late = state.turn > sg.turns;
+  const button = $("suggest");
+  button.textContent = sg.busy ? "Stop searching" : `Suggest from turn ${state.turn}`;
+  button.disabled = !sg.busy && (!sim || late || (sg.goal === "bonus" && sg.bonus === null));
+  const note = late ? `Turn ${state.turn} is after turn ${sg.turns}: choose a later By turn, or an earlier turn to start from.` : sg.busy ? "Searching…" : sg.note;
+  $("sgNote").hidden = !note;
+  $("sgNote").textContent = note;
+  $("sgNote").classList.toggle("miss", !late && !sg.busy && sg.miss);
+}
+
+function runSuggest() {
+  if (sg.busy) {
+    sg.worker?.terminate();
+    sg.worker = null;
+    sg.busy = false;
+    sg.note = "Stopped: your plan is unchanged.";
+    sg.miss = false;
+    return render();
+  }
+  const { starts, takes, others } = plan();
+  if (!starts.length) return;
+  const side = state.side;
+  const job = ++sg.job;
+  const goal = { kind: sg.goal, turns: sg.turns, bonus: sg.bonus };
+  const prefix = Array.from({ length: state.turn - 1 }, (_, i) => [...(takes[i] ?? [])]);
+  if (!sg.worker) {
+    sg.worker = new Worker(new URL("./suggest-worker.js", import.meta.url), { type: "module" });
+    sg.worker.onmessage = (e) => {
+      if (e.data.id !== sg.job) return;
+      sg.busy = false;
+      sg.done(e.data.result);
+    };
+    sg.worker.onerror = () => {
+      sg.worker = null;
+      sg.busy = false;
+      sg.note = "The search failed.";
+      sg.miss = true;
+      render();
+    };
+  }
+  sg.done = (r) => applySuggestion(side, goal, r);
+  sg.busy = true;
+  sg.note = "";
+  sg.worker.postMessage({
+    id: job,
+    map: { territories: MAP.territories.map(({ id, next }) => ({ id, next })), bonuses: MAP.bonuses.map(({ id, name, value, territories }) => ({ id, name, value, territories })) },
+    starts, prefix, others: [...others], defenders: MAP.territories.map((t) => [t.id, defendersOf(t.id)]),
+    startArmies: state.startArmies ?? 1, settings: simSettings(), goal,
+  });
+  render();
+}
+
+function applySuggestion(side, goal, r) {
+  const name = bonusById.get(goal.bonus)?.name;
+  sg.miss = !!r.error || (goal.kind === "bonus" && r.reached === null);
+  if (r.error) {
+    sg.note = `Another player starts in ${name}, so it can't be finished.`;
+    return render();
+  }
+  const before = snap();
+  const takes = r.takes.map((t) => [...t]);
+  while (takes.length && !takes[takes.length - 1].length) takes.pop();
+  if (side === "opp") state.oppTakes = takes;
+  else state.takes = takes;
+  record(before);
+  if (goal.kind === "income") sg.note = `Income ${r.income} after turn ${goal.turns}.`;
+  else if (goal.kind === "armies") sg.note = `${r.armies} armies after turn ${goal.turns}, counting income not yet deployed.`;
+  else if (r.reached !== null) sg.note = `${name} finished on turn ${r.reached}, paying from turn ${r.reached + 1}.`;
+  else sg.note = `${name} can't be finished by turn ${goal.turns}: this plan gets closest.`;
+  render();
 }
 
 function renderCompare(mine, theirs) {
@@ -1194,10 +1298,28 @@ function setupEvents() {
     record(before);
     render();
   });
+  $("sgGoal").addEventListener("change", () => {
+    sg.goal = $("sgGoal").value;
+    sg.note = "";
+    render();
+  });
+  $("sgBonus").addEventListener("change", () => {
+    sg.bonus = Number($("sgBonus").value);
+    sg.note = "";
+    render();
+  });
+  $("sgTurns").addEventListener("change", () => {
+    const n = Math.round(Number($("sgTurns").value));
+    sg.turns = Number.isFinite(n) ? Math.min(Math.max(n, 1), MAX_TURNS) : 5;
+    sg.note = "";
+    render();
+  });
+  $("suggest").addEventListener("click", runSuggest);
   $("sides").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-side]");
     if (!b || b.dataset.side === state.side) return;
     state.side = b.dataset.side;
+    sg.note = "";
     state.turn = Math.min(state.turn, sideTakes().length + 1);
     render();
   });
