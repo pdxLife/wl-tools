@@ -1,0 +1,127 @@
+import { DEFAULTS, needed } from "../attack/attack.js";
+import { roundHalfUp } from "../blockade/blockade.js";
+
+export const SIM_DEFAULTS = { income: 5, offense: 60, defense: 70 };
+export const MAX_TURNS = 10;
+const HEX = /^[0-9a-f]{6}$/i;
+
+const ids = (v) => (v || "").split("-").map(Number).filter((n) => Number.isInteger(n) && n > 0);
+
+// The game's players at turn 1, you first: st their starts (players joined with ",", IDs with "-"), sn their names
+// (joined with "|"), sc their colours (hex, joined with "-"), sm their teams (joined with "-", left out without teams).
+export function readPlayers(h) {
+  if (!h.has("st")) return null;
+  const starts = h.get("st").split(",").map(ids);
+  const names = (h.get("sn") || "").split("|");
+  const colors = (h.get("sc") || "").split("-");
+  const teams = h.has("sm") ? h.get("sm").split("-").map(Number) : [];
+  const seen = new Set();
+  return starts.slice(0, 40).map((list, i) => ({
+    starts: list.filter((id) => !seen.has(id) && seen.add(id)),
+    name: (names[i] || "").trim().slice(0, 40) || (i === 0 ? "You" : `Player ${i + 1}`),
+    color: HEX.test(colors[i] || "") ? `#${colors[i].toLowerCase()}` : null,
+    team: Number.isInteger(teams[i]) && teams[i] >= 0 ? teams[i] : null,
+  }));
+}
+
+// The base income in a template's strategy line ("… · base +5 · …"), or null.
+export function baseIncome(glance) {
+  const m = /(?:^|·)\s*base ([+-]?\d+)\s*(?:·|$)/.exec(glance || "");
+  return m ? Number(m[1]) : null;
+}
+
+export function playerRole(players, i) {
+  if (i === 0) return "you";
+  const team = players[0].team;
+  return team !== null && players[i].team === team ? "teammate" : "opponent";
+}
+
+// Armies that differ from the usual neutrals and wastelands at turn 1, as id.armies pairs joined with "-".
+export function readArmies(v) {
+  const out = new Map();
+  for (const pair of (v || "").split("-")) {
+    const [id, n] = pair.split(".").map(Number);
+    if (Number.isInteger(id) && id > 0 && Number.isInteger(n) && n >= 0) out.set(id, n);
+  }
+  return out;
+}
+
+// Takes per turn: turns joined with ",", IDs with "-"; a territory counts once, in its first turn.
+export function readTakes(v) {
+  const seen = new Set();
+  const turns = (v || "").split(",").slice(0, MAX_TURNS).map((t) => ids(t).filter((id) => !seen.has(id) && seen.add(id)));
+  while (turns.length && !turns[turns.length - 1].length) turns.pop();
+  return turns;
+}
+
+export function writeTakes(turns) {
+  const out = turns.map((t) => t.join("-"));
+  while (out.length && !out[out.length - 1]) out.pop();
+  return out.join(",");
+}
+
+function killSettings(s) {
+  return { ...DEFAULTS, offense: s.offense / 100, defense: s.defense / 100 };
+}
+
+// Attackers that take a territory for sure (no luck, straight rounding), and the ones left standing on it.
+export function attackCost(defenders, s = SIM_DEFAULTS) {
+  const k = killSettings(s);
+  const cost = defenders <= 0 ? 1 : needed(defenders, 1, k);
+  return cost === null ? null : { cost, survivors: cost - roundHalfUp(defenders * k.defense) };
+}
+
+function finishedBonuses(map, owned) {
+  return map.bonuses.filter((b) => b.territories.length && b.territories.every((t) => owned.has(t)));
+}
+
+// Turn by turn from your starts: each turn's income (base plus the bonuses you hold as it starts), the armies you
+// can use (income plus everything above 1 on your territories, wherever it stands), what the takes cost, and what's
+// short. Positions are left out: a take only has to border a territory you held when the turn started.
+export function simulate({ map, starts, takes, others, defendersOf, startArmies, settings = SIM_DEFAULTS }) {
+  const byId = new Map(map.territories.map((t) => [t.id, t]));
+  const owned = new Set(starts);
+  let carried = starts.length * Math.max(0, startArmies - 1);
+  const turns = [];
+  takes.forEach((list, i) => {
+    const before = new Set(owned);
+    const holding = finishedBonuses(map, before);
+    const income = settings.income + holding.reduce((sum, b) => sum + b.value, 0);
+    const available = income + carried;
+    const rows = list.map((id) => {
+      const t = byId.get(id);
+      const defenders = defendersOf(id);
+      let problem = null;
+      if (!t) problem = "unknown";
+      else if (before.has(id)) problem = "yours";
+      else if (others.has(id)) problem = "player";
+      else if (!t.next.some((n) => before.has(n))) problem = "far";
+      const attack = problem ? null : attackCost(defenders, settings);
+      return { id, defenders, cost: attack?.cost ?? 0, survivors: attack?.survivors ?? 0, problem };
+    });
+    const spent = rows.reduce((sum, r) => sum + r.cost, 0);
+    for (const r of rows) if (!r.problem) owned.add(r.id);
+    const done = new Set(holding.map((b) => b.id));
+    const finished = finishedBonuses(map, owned).filter((b) => !done.has(b.id));
+    const left = available - spent;
+    carried = Math.max(0, left) + rows.reduce((sum, r) => sum + Math.max(0, r.survivors - 1), 0);
+    turns.push({ turn: i + 1, income, available, spent, short: Math.max(0, -left), takes: rows, finished });
+  });
+  const income = settings.income + finishedBonuses(map, owned).reduce((sum, b) => sum + b.value, 0);
+  return { turns, owned, income };
+}
+
+// Bonuses you hold part of or border: what's left to take, what it costs, and whether another player is in it.
+export function bonusesNear({ map, mine, others, defendersOf, settings = SIM_DEFAULTS }) {
+  const byId = new Map(map.territories.map((t) => [t.id, t]));
+  const near = (id) => mine.has(id) || byId.get(id)?.next.some((n) => mine.has(n));
+  return map.bonuses
+    .filter((b) => b.value > 0 && b.territories.some(near) && !b.territories.every((t) => mine.has(t)))
+    .map((b) => {
+      const left = b.territories.filter((t) => !mine.has(t));
+      const blocked = left.filter((t) => others.has(t));
+      const armies = left.filter((t) => !others.has(t)).reduce((sum, t) => sum + (attackCost(defendersOf(t), settings)?.cost ?? 0), 0);
+      return { bonus: b, left: left.length, armies, blocked: blocked.length, perIncome: armies / b.value };
+    })
+    .sort((a, c) => (a.blocked > 0) - (c.blocked > 0) || a.perIncome - c.perIncome || a.bonus.name.localeCompare(c.bonus.name));
+}

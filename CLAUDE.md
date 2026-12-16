@@ -9,7 +9,7 @@
   example, it was squash-merged); otherwise ask first.
 - **Keep the userscript's links working.** The picks page's link parameters `g`, `s`, `p`,
   `settings` and `got`, and its address, are used by the War.app userscript (README, "Links from
-  the userscript"). Don't rename or drop them; if one has to change, say so, since the userscript
-  then needs a release too.
+  the userscript"), and so are the map page's (README, "Map planner"). Don't rename or drop them;
+  if one has to change, say so, since the userscript then needs a release too.
 - **Stop previews after a merge.** Once a pull request is merged, stop any preview servers started
   to check it.

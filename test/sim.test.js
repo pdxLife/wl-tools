@@ -1,0 +1,84 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { attackCost, baseIncome, bonusesNear, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "../map/sim.js";
+
+// 1-2-3-4-5 in a row; bonus A (+2) is 1, 2, 3 and bonus B (+3) is 4, 5.
+const MAP = {
+  territories: [
+    { id: 1, next: [2] },
+    { id: 2, next: [1, 3] },
+    { id: 3, next: [2, 4] },
+    { id: 4, next: [3, 5] },
+    { id: 5, next: [4] },
+  ],
+  bonuses: [
+    { id: 10, name: "A", value: 2, territories: [1, 2, 3] },
+    { id: 11, name: "B", value: 3, territories: [4, 5] },
+  ],
+};
+
+test("reads the players at turn 1, you first", () => {
+  const players = readPlayers(new URLSearchParams("st=1-2,4-5,,3&sn=KKND|Bob||Eve&sc=943E3E-00ff00-zz&sm=0-1-0-1"));
+  assert.deepEqual(players.map((p) => p.starts), [[1, 2], [4, 5], [], [3]]);
+  assert.deepEqual(players.map((p) => p.name), ["KKND", "Bob", "Player 3", "Eve"]);
+  assert.deepEqual(players.map((p) => p.color), ["#943e3e", "#00ff00", null, null]);
+  assert.deepEqual(players.map((_, i) => playerRole(players, i)), ["you", "opponent", "teammate", "opponent"]);
+  assert.equal(readPlayers(new URLSearchParams("m=2")), null);
+  assert.deepEqual(readPlayers(new URLSearchParams("st=1-2,2-3")).map((p) => p.starts), [[1, 2], [3]], "a territory has one owner");
+  const noTeams = readPlayers(new URLSearchParams("st=1,2,3"));
+  assert.deepEqual(noTeams.map((_, i) => playerRole(noTeams, i)), ["you", "opponent", "opponent"]);
+});
+
+test("reads armies and takes, and writes takes back", () => {
+  assert.deepEqual([...readArmies("3.5-4.0-x.2-7")], [[3, 5], [4, 0]]);
+  assert.deepEqual(readTakes("3-4,,5,3,,"), [[3, 4], [], [5]]);
+  assert.equal(writeTakes([[3, 4], [], [5], []]), "3-4,,5");
+  assert.equal(writeTakes([[], []]), "");
+});
+
+test("an attack costs what the Attack page says, with no luck and straight rounding", () => {
+  assert.deepEqual(attackCost(2), { cost: 3, survivors: 2 });
+  assert.deepEqual(attackCost(4), { cost: 6, survivors: 3 });
+  assert.deepEqual(attackCost(0), { cost: 1, survivors: 1 });
+  assert.deepEqual(attackCost(2, { income: 5, offense: 100, defense: 0 }), { cost: 2, survivors: 2 });
+});
+
+test("simulates income, armies and bonuses turn by turn", () => {
+  const { turns, owned, income } = simulate({
+    map: MAP, starts: [1], takes: [[2], [3], [4]], others: new Set(), defendersOf: () => 2, startArmies: 5,
+  });
+  assert.deepEqual(turns.map((t) => [t.income, t.available, t.spent, t.short]), [
+    [5, 9, 3, 0],
+    [5, 12, 3, 0],
+    [7, 17, 3, 0],
+  ]);
+  assert.deepEqual(turns[1].finished.map((b) => b.name), ["A"], "bonus A is finished on turn 2 and pays from turn 3");
+  assert.deepEqual([...owned].sort(), [1, 2, 3, 4]);
+  assert.equal(income, 7);
+});
+
+test("flags takes that are too far, already yours or another player's, and armies you don't have", () => {
+  const { turns } = simulate({
+    map: MAP, starts: [1], takes: [[3, 1, 2], [5, 4]], others: new Set([5]), defendersOf: (id) => (id === 4 ? 10 : 2), startArmies: 1,
+  });
+  assert.deepEqual(turns[0].takes.map((r) => r.problem), ["far", "yours", null]);
+  assert.equal(turns[0].spent, 3);
+  assert.equal(turns[0].available, 5);
+  assert.deepEqual(turns[1].takes.map((r) => r.problem), ["player", "far"]);
+  const short = simulate({ map: MAP, starts: [1], takes: [[2]], others: new Set(), defendersOf: () => 10, startArmies: 1 });
+  assert.equal(short.turns[0].short, 11);
+});
+
+test("lists the bonuses near you by armies per income, with other players' last", () => {
+  const near = bonusesNear({ map: MAP, mine: new Set([3]), others: new Set([5]), defendersOf: () => 2 });
+  assert.deepEqual(near.map((n) => [n.bonus.name, n.left, n.armies, n.blocked]), [["A", 2, 6, 0], ["B", 2, 3, 1]]);
+  assert.deepEqual(bonusesNear({ map: MAP, mine: new Set([1, 2, 3]), others: new Set(), defendersOf: () => 2 }).map((n) => n.bonus.name), ["B"]);
+});
+
+test("reads the base income from a template's strategy line", () => {
+  assert.equal(baseIncome("3x6 · neutrals 3/2 · wastelands 35 of 2 · base +5 · 0% WR · cyclic"), 5);
+  assert.equal(baseIncome("8x3 · neutrals 2/2 · wastelands 173 of 2 · base 0 · 0% SR · cyclic"), 0);
+  assert.equal(baseIncome("4x4 · base -2"), -2);
+  assert.equal(baseIncome("4x4 · no base"), null);
+  assert.equal(baseIncome(undefined), null);
+});
