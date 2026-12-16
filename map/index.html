@@ -19,7 +19,7 @@
 <main>
   <header class="page-head">
     <h1 id="mapName">Map planner</h1>
-    <p class="lede">Number your picks, mark wastelands, and pin notes and arrows. Plan your expansion turn by turn, with the starts you see, the ones your picks give away, and the ones you assume. Your plan is saved in this browser for 7 days and kept in the link.</p>
+    <p class="lede">Number your picks, mark wastelands, and pin notes and arrows. Plan your expansion turn by turn, and your opponent's to compare, with the starts you see, the ones your picks give away, and the ones you assume. Your plan is saved in this browser for 7 days and kept in the link.</p>
   </header>
 
   <div class="map-layout">
@@ -94,6 +94,8 @@
 
       <section class="card" id="expandCard" hidden>
         <h2>Expansion</h2>
+        <div class="chips sides" id="sides" role="group" aria-label="Whose plan"></div>
+        <label class="opp-pick small" hidden>Opponent <select id="oppPick"></select></label>
         <div class="sim-settings">
           <label>Base income <input type="number" id="simIncome" min="-1000" max="1000" step="1"></label>
           <label>Attack kills % <input type="number" id="simOffense" min="1" max="100" step="1"></label>
@@ -106,11 +108,30 @@
         <p class="empty" id="turnEmpty">Choose a turn, then click the neutral territories you'd take on it.</p>
         <p class="small" id="simTotal"></p>
         <button type="button" class="btn" id="clearTakes">Clear takes</button>
-        <p class="small muted">With no luck and straight rounding. Each take attacks from a bordering territory you held as its turn started, with the armies there first and one left behind; the rest is deployed on it, from that turn's income or one before. Local deployments and multi-attack aren't counted.</p>
+        <p class="small muted">With no luck and straight rounding. Each take attacks from a bordering territory held as its turn started, with the armies there first and one left behind; the rest is deployed on it, from that turn's income or one before. Local deployments and multi-attack aren't counted.</p>
+      </section>
+
+      <section class="card" id="compareCard" hidden>
+        <h2 id="compareTitle">You and your opponent</h2>
+        <table class="compare">
+          <caption class="small muted">Income each turn, and the bonuses finished on it</caption>
+          <thead><tr><th scope="col">Turn</th><th scope="col">You</th><th scope="col" id="compareThem">Opponent</th></tr></thead>
+          <tbody id="compareRows"></tbody>
+        </table>
+        <p class="small" id="compareTotal"></p>
+        <div id="compareBonusBox" hidden>
+          <h3>Bonuses you both reach into</h3>
+          <ul class="compare-list" id="compareBonuses"></ul>
+        </div>
+        <div id="compareLandBox" hidden>
+          <h3>Territories you both take</h3>
+          <ul class="compare-list" id="compareLands"></ul>
+        </div>
+        <p class="small muted">Each plan expands as if the other weren't there, so this shows who out-expands whom, not who wins a fight where they meet.</p>
       </section>
 
       <section class="card" id="nearCard" hidden>
-        <h2>Bonuses near you</h2>
+        <h2 id="nearTitle">Bonuses near you</h2>
         <ul class="legend near" id="nearList"></ul>
         <p class="empty" id="nearEmpty">No bonuses next to your territories.</p>
         <p class="small muted">Armies to take what's left, cheapest per income first.</p>

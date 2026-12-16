@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attackCost, baseIncome, bonusesNear, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "../map/sim.js";
+import { attackCost, baseIncome, bonusesNear, compare, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "../map/sim.js";
 
 // 1-2-3-4-5 in a row; bonus A (+2) is 1, 2, 3 and bonus B (+3) is 4, 5.
 const MAP = {
@@ -93,6 +93,25 @@ test("flags takes that are too far, already yours or another player's, and armie
   const short = simulate({ map: MAP, starts: [1], takes: [[2]], others: new Set(), defendersOf: () => 10, startArmies: 1 });
   assert.equal(short.turns[0].short, 11);
   assert.equal(short.turns[0].free, 0);
+});
+
+test("compares two plans turn by turn, each as if the other weren't there", () => {
+  const run = (starts, takes) => simulate({ map: MAP, starts, takes, others: new Set(), defendersOf: () => 2, startArmies: 5 });
+  const mine = run([1], [[2], [3]]);
+  const theirs = run([5], [[4], [3]]);
+  const c = compare(MAP, mine, theirs);
+  assert.deepEqual(c.turns.map((t) => [t.mine, t.theirs]), [[5, 5], [5, 8]]);
+  assert.deepEqual(c.turns.map((t) => t.theirsFinished.map((b) => b.name)), [["B"], []]);
+  assert.deepEqual(c.bonuses.map((b) => [b.bonus.name, b.mine, b.theirs]), [["A", 2, null]], "B is theirs alone");
+  assert.deepEqual(c.territories, [{ id: 3, mine: 2, theirs: 2 }]);
+  assert.deepEqual([c.mine, c.theirs], [{ income: 7, territories: 3 }, { income: 8, territories: 3 }]);
+
+  const short = compare(MAP, run([1], [[2]]), run([4, 5], [[3], [2]]));
+  assert.deepEqual(short.turns.map((t) => [t.mine, t.minePlanned, t.theirs]), [[5, true, 8], [5, false, 8]], "a plan that ends keeps its income");
+  assert.deepEqual(short.bonuses.map((b) => [b.bonus.name, b.mine, b.theirs]), [["A", null, null]]);
+  assert.equal(run([4, 5], []).held[0].name, "B", "a bonus held from the start");
+  const held = compare(MAP, run([1], [[2], [3], [4]]), run([4, 5], []));
+  assert.deepEqual(held.bonuses.map((b) => [b.bonus.name, b.mine, b.theirs]), [["B", null, 0]]);
 });
 
 test("lists the bonuses near you by armies per income, with other players' last", () => {

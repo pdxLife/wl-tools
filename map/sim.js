@@ -145,7 +145,46 @@ export function simulate({ map, starts, takes, others, defendersOf, startArmies,
     delete t.pool;
   }
   const income = settings.income + finishedBonuses(map, owned).reduce((sum, b) => sum + b.value, 0);
-  return { turns, owned, income, armies };
+  return { turns, owned, income, armies, held: finishedBonuses(map, new Set(starts)) };
+}
+
+function finishTurns(sim) {
+  const out = new Map(sim.held.map((b) => [b.id, 0]));
+  for (const t of sim.turns) for (const b of t.finished) if (!out.has(b.id)) out.set(b.id, t.turn);
+  return out;
+}
+
+function takeTurns(sim) {
+  const out = new Map();
+  for (const t of sim.turns) for (const r of t.takes) if (!r.problem) out.set(r.id, t.turn);
+  return out;
+}
+
+// Two plans side by side, each made as if the other weren't there: incomes turn by turn, the bonuses both reach into
+// and when each finishes them (0: held from the start, null: not within its plan), and the territories both take.
+export function compare(map, mine, theirs) {
+  const length = Math.max(mine.turns.length, theirs.turns.length);
+  const turns = Array.from({ length }, (_, i) => ({
+    turn: i + 1,
+    mine: mine.turns[i]?.income ?? mine.income,
+    theirs: theirs.turns[i]?.income ?? theirs.income,
+    mineFinished: mine.turns[i]?.finished ?? [],
+    theirsFinished: theirs.turns[i]?.finished ?? [],
+    minePlanned: i < mine.turns.length,
+    theirsPlanned: i < theirs.turns.length,
+  }));
+  const mineDone = finishTurns(mine), theirsDone = finishTurns(theirs);
+  const first = (b) => Math.min(mineDone.get(b.id) ?? Infinity, theirsDone.get(b.id) ?? Infinity);
+  const bonuses = map.bonuses
+    .filter((b) => b.value > 0 && b.territories.some((t) => mine.owned.has(t)) && b.territories.some((t) => theirs.owned.has(t)))
+    .map((b) => ({ bonus: b, mine: mineDone.get(b.id) ?? null, theirs: theirsDone.get(b.id) ?? null }))
+    .sort((a, c) => first(a.bonus) - first(c.bonus) || a.bonus.name.localeCompare(c.bonus.name));
+  const theirTakes = takeTurns(theirs);
+  const territories = [...takeTurns(mine)]
+    .filter(([id]) => theirTakes.has(id))
+    .map(([id, turn]) => ({ id, mine: turn, theirs: theirTakes.get(id) }))
+    .sort((a, c) => Math.min(a.mine, a.theirs) - Math.min(c.mine, c.theirs) || a.id - c.id);
+  return { turns, bonuses, territories, mine: { income: mine.income, territories: mine.owned.size }, theirs: { income: theirs.income, territories: theirs.owned.size } };
 }
 
 // Bonuses you hold part of or border: what's left to take, what it costs, and whether another player is in it.
