@@ -3,20 +3,22 @@ import { TEMPLATES } from "../picks/templates.js";
 import { MAPS } from "./maps/index.js";
 import { renderStrategy, strategyFor } from "../strategy-card.js";
 import { KEEP_DAYS, KEY, dropPlan, getPlan, mergeWithSaved, newPlanKey, planId, putPlan, readPlans } from "./plans.js";
-import { MAX_TURNS, SIM_DEFAULTS, baseIncome, bonusesNear, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "./sim.js";
+import { MAX_TURNS, SIM_DEFAULTS, baseIncome, bonusesNear, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "./sim.js";
 
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
 const SAMPLE = "m=7224&g=1v1&s=3&na=2&wa=10&w=9-31-32-79-110-123-153&pk=3-21-27-28-29-34-35-42-50-59-76-78-81-82-83-93-100-103-119-152-155-156";
-const TOOLS = ["pick", "waste", "note", "arrow", "erase", "take"];
+const TOOLS = ["pick", "waste", "note", "arrow", "erase", "take", "assume"];
 const HINTS = {
   pick: "Click territories in the order you want them. Click a pick again to remove it.",
   waste: "Click a territory to mark it as a wasteland, or to unmark it.",
   note: "Click a territory to write a note on it.",
   arrow: "Click where the arrow starts, then where it goes.",
-  erase: "Click a territory to clear its pick, wasteland, note, arrows and take.",
+  erase: "Click a territory to clear its pick, wasteland, note, arrows, take and guess.",
   take: "Click territories to take on the turn chosen under Expansion. Click a take again to drop it.",
+  assume: "Click where you think another player starts. Click it again to drop the guess.",
 };
+const OTHERS = "#64748b";
 const GAME_LINK = ["st", "sn", "sc", "sm", "sa", "ax"];
 const PALETTE = ["#4f46e5", "#dc2626", "#16a34a", "#d97706", "#0891b2", "#c026d3", "#65a30d", "#e11d48"];
 
@@ -53,6 +55,7 @@ const state = {
   startArmies: null,
   armies: new Map(),
   takes: [],
+  assumed: new Set(),
   turn: 1,
   sim: { ...SIM_DEFAULTS },
 };
@@ -67,7 +70,7 @@ const undoStack = [];
 const redoStack = [];
 
 function snap() {
-  return JSON.stringify([state.picks, [...state.waste], [...state.notes], state.arrows, state.takes]);
+  return JSON.stringify([state.picks, [...state.waste], [...state.notes], state.arrows, state.takes, [...state.assumed]]);
 }
 
 function record(before) {
@@ -92,9 +95,10 @@ function redo() {
 }
 
 function restore(saved) {
-  const [picks, waste, notes, arrows, takes] = JSON.parse(saved);
+  const [picks, waste, notes, arrows, takes, assumed] = JSON.parse(saved);
   state.picks = picks;
   state.takes = takes;
+  state.assumed = new Set(assumed);
   state.waste = new Set(waste);
   state.notes = new Map(notes);
   state.arrows = arrows;
@@ -146,14 +150,14 @@ function readHash() {
   const sa = Number(h.get("sa"));
   state.startArmies = h.has("sa") && Number.isInteger(sa) && sa >= 1 ? sa : null;
   state.armies = readArmies(h.get("ax"));
-  state.takes = state.players ? readTakes(h.get("x")) : [];
+  state.takes = readTakes(h.get("x"));
+  state.assumed = new Set(ids(h.get("as")));
   state.turn = Math.min(Math.max(state.turn, 1), Math.min(state.takes.length + 1, MAX_TURNS));
   const num = (k, lo, hi) => {
     const n = Number(h.get(k));
     return h.has(k) && Number.isInteger(n) && n >= lo && n <= hi ? n : SIM_DEFAULTS[{ in: "income", ko: "offense", kd: "defense" }[k]];
   };
   state.sim = { income: h.has("in") ? num("in", -1000, 1000) : null, offense: num("ko", 1, 100), defense: num("kd", 0, 100) };
-  if (!state.players && state.tool === "take") state.tool = "pick";
 }
 
 function writeHash() {
@@ -173,6 +177,7 @@ function writeHash() {
   if (state.colors) h.set("c", "1");
   const takes = writeTakes(state.takes);
   if (takes) h.set("x", takes);
+  if (state.assumed.size) h.set("as", [...state.assumed].sort((a, b) => a - b).join("-"));
   if (state.sim.income !== null) h.set("in", state.sim.income);
   if (state.sim.offense !== SIM_DEFAULTS.offense) h.set("ko", state.sim.offense);
   if (state.sim.defense !== SIM_DEFAULTS.defense) h.set("kd", state.sim.defense);
@@ -188,6 +193,7 @@ function cleanToMap() {
   state.arrows = state.arrows.filter(([a, b]) => known(a) && known(b));
   if (state.players) for (const p of state.players) p.starts = p.starts.filter(known);
   state.takes = state.takes.map((t) => t.filter(known));
+  state.assumed = new Set([...state.assumed].filter(known));
 }
 
 function ownerOf() {
@@ -198,6 +204,41 @@ function ownerOf() {
 
 function playerColor(i) {
   return state.players[i].color || PALETTE[i % PALETTE.length];
+}
+
+function myColor() {
+  return state.players ? playerColor(0) : PALETTE[0];
+}
+
+// Before picking, your first picks stand in for your starts, skipping the ones you assume another player gets.
+function myStarts() {
+  if (state.players) return state.players[0].starts;
+  return state.picks.filter((id) => !state.assumed.has(id)).slice(0, state.starts);
+}
+
+function canPlan() {
+  return myStarts().length > 0;
+}
+
+function otherStarts() {
+  const out = new Map();
+  const known = ownerOf();
+  const mine = new Set(myStarts());
+  if (state.players?.[0]?.starts.length) for (const id of deducedStarts(state.picks, state.players[0].starts)) if (!known.has(id)) out.set(id, "deduced");
+  for (const id of state.assumed) if (!known.has(id) && !mine.has(id) && !out.has(id)) out.set(id, "assumed");
+  return out;
+}
+
+function othersSet() {
+  const others = new Set(otherStarts().keys());
+  state.players?.slice(1).forEach((p) => p.starts.forEach((id) => others.add(id)));
+  return others;
+}
+
+function otherColor() {
+  if (!state.players) return state.game === "1v1" ? PALETTE[1] : OTHERS;
+  const rivals = state.players.map((_, i) => i).filter((i) => playerRole(state.players, i) === "opponent");
+  return rivals.length === 1 ? playerColor(rivals[0]) : OTHERS;
 }
 
 function defendersOf(id) {
@@ -218,9 +259,9 @@ function simSettings() {
 }
 
 function runSim() {
-  if (!state.players?.[0]?.starts.length) return null;
-  const others = new Set(state.players.slice(1).flatMap((p) => p.starts));
-  return simulate({ map: MAP, starts: state.players[0].starts, takes: state.takes, others, defendersOf, startArmies: state.startArmies ?? 1, settings: simSettings() });
+  const starts = myStarts();
+  if (!starts.length) return null;
+  return simulate({ map: MAP, starts, takes: state.takes, others: othersSet(), defendersOf, startArmies: state.startArmies ?? 1, settings: simSettings() });
 }
 
 function maxPicks() {
@@ -326,6 +367,7 @@ function render() {
   const picked = new Map(state.picks.map((id, i) => [id, i + 1]));
   const after = !!state.players;
   const owners = ownerOf();
+  const others = otherStarts();
   const taken = takenTurns();
   const pickable = after ? null : state.pickable;
   for (const [id, p] of shapes) {
@@ -335,10 +377,13 @@ function render() {
     p.classList.toggle("open", !!pickable?.has(id));
     p.classList.toggle("closed", !!pickable && !pickable.has(id));
     const owner = owners.get(id);
-    p.classList.toggle("owned", owner !== undefined);
-    p.classList.toggle("taken", owner === undefined && taken.has(id));
+    const other = others.get(id);
+    p.classList.toggle("owned", owner !== undefined || other === "deduced");
+    p.classList.toggle("assumed", other === "assumed");
+    p.classList.toggle("taken", owner === undefined && !other && taken.has(id));
     if (owner !== undefined) p.style.setProperty("--p", playerColor(owner));
-    else if (taken.has(id)) p.style.setProperty("--p", playerColor(0));
+    else if (other) p.style.setProperty("--p", otherColor());
+    else if (taken.has(id)) p.style.setProperty("--p", myColor());
     else p.style.removeProperty("--p");
   }
   $("frame").classList.toggle("colors", state.colors);
@@ -348,7 +393,7 @@ function render() {
   for (const t of MAP.territories) {
     if ((!after && picked.has(t.id)) || taken.has(t.id)) continue;
     const [x, y] = t.c;
-    if (owners.has(t.id)) {
+    if (owners.has(t.id) || others.has(t.id)) {
       if (state.startArmies !== null) el("text", { x, y, class: "army own" }, armies).textContent = state.startArmies;
       continue;
     }
@@ -395,7 +440,7 @@ function render() {
   for (const [id, turn] of taken) {
     const [x, y] = centre(id);
     const g = el("g", { class: "take-badge" }, badges);
-    g.style.setProperty("--p", playerColor(0));
+    g.style.setProperty("--p", myColor());
     el("rect", { x: x - 7, y: y - 5, width: 14, height: 10, rx: 2.5 }, g);
     el("text", { x, y: y + 0.3 }, g).textContent = `T${turn}`;
   }
@@ -414,8 +459,9 @@ function render() {
 }
 
 function renderTools() {
+  if (state.tool === "take" && !canPlan()) state.tool = "pick";
   for (const b of $("tools").children) b.classList.toggle("on", b.dataset.tool === state.tool);
-  $("tools").querySelector('[data-tool="take"]').hidden = !state.players;
+  $("tools").querySelector('[data-tool="take"]').hidden = !canPlan();
   $("frame").dataset.tool = state.tool;
   $("colors").checked = state.colors;
   $("hint").textContent = state.tool === "arrow" && state.from ? `Now click where the arrow from ${byId.get(state.from).name} goes. Esc cancels.` : HINTS[state.tool];
@@ -464,6 +510,10 @@ const ROLE = { you: "you", teammate: "teammate", opponent: "opponent" };
 function renderPlayers() {
   $("playersCard").hidden = !state.players;
   if (!state.players) return;
+  const kinds = [...otherStarts().values()];
+  const deduced = kinds.filter((k) => k === "deduced").length;
+  const assumed = kinds.length - deduced;
+  const hidden = state.players.filter((p) => !p.starts.length).length;
   const list = $("playerList");
   list.textContent = "";
   state.players.forEach((p, i) => {
@@ -471,10 +521,15 @@ function renderPlayers() {
     li.style.setProperty("--p", playerColor(i));
     li.innerHTML = `<span class="sw"></span><span class="name"></span><span class="val"></span>`;
     li.querySelector(".name").textContent = `${p.name} (${ROLE[playerRole(state.players, i)]})`;
-    li.querySelector(".val").textContent = p.starts.length ? `${p.starts.length} starts` : "hidden";
+    li.querySelector(".val").textContent = p.starts.length ? `${p.starts.length} starts` : deduced && hidden === 1 ? `hidden, ${deduced} worked out` : "hidden";
     list.appendChild(li);
   });
-  $("playersNote").hidden = !state.players.some((p) => !p.starts.length);
+  $("playersNote").hidden = !hidden;
+  const parts = [];
+  if (deduced) parts.push(`${deduced} worked out from your pick list (${deduced === 1 ? "a pick" : "picks"} above your lowest start that you didn't get)`);
+  if (assumed) parts.push(`${assumed} you assume, drawn dashed`);
+  $("othersNote").hidden = !parts.length;
+  $("othersNote").textContent = parts.length ? `Other players' starts: ${parts.join(", ")}.` : "";
 }
 
 function renderExpansion() {
@@ -486,6 +541,19 @@ function renderExpansion() {
   for (const [id, k] of [["simIncome", "income"], ["simOffense", "offense"], ["simDefense", "defense"]]) {
     if (document.activeElement !== $(id)) $(id).value = settings[k];
   }
+  if (document.activeElement !== $("simStarts")) $("simStarts").value = state.startArmies ?? 1;
+  const before = $("simBefore");
+  before.hidden = !!state.players;
+  if (!state.players) {
+    const mine = myStarts();
+    const skipped = state.picks.slice(0, state.picks.indexOf(mine[mine.length - 1])).some((id) => state.assumed.has(id));
+    const count = mine.length === 1 ? "pick" : `${mine.length} picks`;
+    const verb = mine.length === 1 ? "counts as your start" : "count as your starts";
+    before.textContent = skipped
+      ? `Before picking, your top ${count} that you don't assume another player gets ${verb}.`
+      : `Before picking, your first ${count} ${verb}.`;
+  }
+  const guessed = otherStarts();
   const turns = $("turns");
   turns.textContent = "";
   const shown = Math.min(Math.max(state.takes.length + 1, state.turn), MAX_TURNS);
@@ -514,7 +582,8 @@ function renderExpansion() {
       const row = document.createElement("li");
       row.dataset.id = r.id;
       const name = byId.get(r.id)?.name ?? `#${r.id}`;
-      row.textContent = r.problem ? `${name}: ${PROBLEMS[r.problem]}` : `${name}: ${r.cost} vs ${r.defenders}, ${r.survivors} left on it`;
+      const problem = r.problem === "player" && guessed.get(r.id) === "assumed" ? "assumed" : r.problem;
+      row.textContent = problem ? `${name}: ${PROBLEMS[problem]}` : `${name}: ${r.cost} vs ${r.defenders}, ${r.survivors} left on it`;
       if (r.problem) row.className = "problem";
       takes.appendChild(row);
     }
@@ -531,10 +600,10 @@ function renderExpansion() {
     list.appendChild(li);
   }
   $("turnEmpty").hidden = sim.turns.some((t) => t.takes.length);
+  $("clearTakes").disabled = !state.takes.length;
   $("simTotal").textContent = sim.turns.length ? `After turn ${sim.turns.length}: ${sim.owned.size} territories, income ${sim.income}.` : "";
 
-  const others = new Set(state.players.slice(1).flatMap((p) => p.starts));
-  const near = bonusesNear({ map: MAP, mine: sim.owned, others, defendersOf, settings });
+  const near = bonusesNear({ map: MAP, mine: sim.owned, others: othersSet(), defendersOf, settings });
   const nearList = $("nearList");
   nearList.textContent = "";
   for (const n of near.slice(0, 12)) {
@@ -558,6 +627,7 @@ const PROBLEMS = {
   far: "doesn't border what you hold as the turn starts",
   yours: "already yours",
   player: "another player holds it",
+  assumed: "you assume another player starts there",
   unknown: "not on this map",
 };
 
@@ -607,7 +677,8 @@ function clickTerritory(id) {
     case "take": {
       const at = state.takes.findIndex((t) => t.includes(id));
       if (at >= 0) state.takes[at] = state.takes[at].filter((t) => t !== id);
-      else if (ownerOf().has(id)) return flash(`${byId.get(id).name} is a start: take neutral territories.`);
+      else if (otherStarts().get(id) === "assumed") return flash(`You assume another player starts on ${byId.get(id).name}. Choose Assume and click it to drop the guess.`);
+      else if (ownerOf().has(id) || otherStarts().has(id) || myStarts().includes(id)) return flash(`${byId.get(id).name} is a start: take neutral territories.`);
       else {
         while (state.takes.length < state.turn) state.takes.push([]);
         state.takes[state.turn - 1].push(id);
@@ -615,8 +686,19 @@ function clickTerritory(id) {
       while (state.takes.length && !state.takes[state.takes.length - 1].length) state.takes.pop();
       break;
     }
+    case "assume": {
+      const name = byId.get(id).name;
+      const turn = takenTurns().get(id);
+      if (state.assumed.has(id)) state.assumed.delete(id);
+      else if (state.players?.[0]?.starts.includes(id)) return flash(`${name} is your start.`);
+      else if (ownerOf().has(id) || otherStarts().has(id)) return flash(`${name} is already known to be another player's start.`);
+      else if (turn) return flash(`You take ${name} on turn ${turn}: drop that take first.`);
+      else state.assumed.add(id);
+      break;
+    }
     case "erase":
       if (state.picks.includes(id)) clearPinnedBonus();
+      state.assumed.delete(id);
       state.takes = state.takes.map((t) => t.filter((x) => x !== id));
       state.picks = state.picks.filter((p) => p !== id);
       state.waste.delete(id);
@@ -672,6 +754,9 @@ function territoryTip(id) {
 function territoryOwnerLine(id) {
   const owner = ownerOf().get(id);
   if (owner !== undefined) return `<span class="muted">${esc(state.players[owner].name)}'s start${state.startArmies !== null ? `, ${state.startArmies} armies` : ""}</span>`;
+  const other = otherStarts().get(id);
+  if (other === "deduced") return `<span class="muted">Another player's start, worked out from your picks</span>`;
+  if (other === "assumed") return `<span class="muted">You assume another player starts here</span>`;
   const turn = takenTurns().get(id);
   return turn ? `<span class="muted">You take it on turn ${turn}</span>` : "";
 }
@@ -886,10 +971,11 @@ function setupEvents() {
     window.open(`../picks/#${h.toString()}`, "_blank", "noopener");
   });
   $("clearAll").addEventListener("click", () => {
-    if (!confirm("Clear all picks, wastelands, notes, arrows and takes?")) return;
+    if (!confirm("Clear all picks, wastelands, notes, arrows, takes and guessed starts?")) return;
     const before = snap();
     state.picks = [];
     state.takes = [];
+    state.assumed.clear();
     state.waste.clear();
     state.notes.clear();
     state.arrows = [];
@@ -898,11 +984,25 @@ function setupEvents() {
     closeNote();
     render();
   });
+  $("clearTakes").addEventListener("click", () => {
+    const before = snap();
+    state.takes = [];
+    state.turn = 1;
+    record(before);
+    render();
+  });
   $("turns").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-turn]");
     if (!b) return;
     state.turn = Number(b.dataset.turn);
     setTool("take");
+  });
+  $("simStarts").addEventListener("change", () => {
+    const n = Math.round(Number($("simStarts").value));
+    state.startArmies = Number.isFinite(n) ? Math.min(Math.max(n, 1), 1000) : null;
+    if (state.startArmies === null) delete state.link.sa;
+    else state.link.sa = String(state.startArmies);
+    render();
   });
   for (const [id, k, lo, hi] of [["simIncome", "income", -1000, 1000], ["simOffense", "offense", 1, 100], ["simDefense", "defense", 0, 100]]) {
     $(id).addEventListener("change", () => {
@@ -950,7 +1050,7 @@ function currentId() {
 }
 
 function hasMarks() {
-  return state.picks.length > 0 || state.notes.size > 0 || state.arrows.length > 0 || state.takes.length > 0 || state.name !== "";
+  return state.picks.length > 0 || state.notes.size > 0 || state.arrows.length > 0 || state.takes.length > 0 || state.assumed.size > 0 || state.name !== "";
 }
 
 function fittingTemplates() {
@@ -1057,6 +1157,8 @@ function deletePlan(id) {
   if (wasCurrent) {
     const before = snap();
     state.picks = [];
+    state.takes = [];
+    state.assumed.clear();
     state.notes.clear();
     state.arrows = [];
     state.from = null;
@@ -1205,7 +1307,7 @@ function showShortcuts() {
 }
 
 function setTool(tool) {
-  if (!TOOLS.includes(tool) || (tool === "take" && !state.players)) return;
+  if (!TOOLS.includes(tool) || (tool === "take" && !canPlan())) return;
   state.tool = tool;
   if (tool !== "arrow") state.from = null;
   render();

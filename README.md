@@ -107,6 +107,7 @@ its game and starts, from the same list as the picks page. Everything is kept af
   armies differ from `na` and `wa`, as `id.armies` joined with `-`.
 - `x`: your takes in the expansion planner, turns joined with `,` and IDs with `-`; `in`, `ko`, `kd`:
   its base income and attack and defence kill rates in percent, when you changed them.
+- `as`: the territories where you assume another player starts, joined with `-`.
 
 With `st` the map shows everyone's starts in their colours, the Starts card lists the players, and
 the Take tool and the Expansion card plan your expansion: pick a turn and click the neutrals you'd
@@ -116,16 +117,26 @@ stands), what each take costs for sure with no luck and straight rounding (the s
 Attack page), and when you're short. A take has to border what you held as its turn started. The
 base income comes from the template's strategy line when the game matches one, else 5; kill rates
 default to 60% and 70%. Bonuses near you lists the bonuses you hold part of or border, with the
-armies to take the rest, cheapest per income first and those another player is in last.
+armies to take the rest, cheapest per income first and those another player is in last. Clear
+takes starts the plan over from turn 1 and keeps your picks and guesses.
+
+Before picking the Take tool works too: your first picks, as many as the game's starts, count as
+your starts, and Armies on starts (`sa`) sets their armies. The Assume tool marks where you think
+another player starts, drawn dashed in the opponent's colour when there's only one, else grey. A take there
+is flagged and the bonus counts as another player's. Before picking, a pick you assume another
+player gets is skipped, so the next one becomes your start. After picking, the page also works out
+starts the fog hides: each player gets the highest free pick on their list, so a pick ranked above
+your lowest start that you didn't get was already someone else's, and is drawn like a known start. It reads your pick list as the
+map shows it, so reordering the list changes what it works out.
 
 The userscript sends `m`, `gid`, `g`, `s`, `p`, `w`, `pk`, `na` and `wa` from a game, and from turn 1
-on `st`, `sn`, `sc`, `sm`, `sa` and `ax`; don't rename or drop them.
+on `st`, `sn`, `sc`, `sm`, `sa` and `ax`; don't rename or drop them. It never sends `as`.
 
 Plans are also saved in the browser (`localStorage`, key `wl-tools.map-plans`), one per game, and
 kept 7 days after their last change, at most 50. Nothing is saved until you pick, write a note,
-draw an arrow, take a territory or name the plan. Opening a game link again keeps the link's game
+draw an arrow, take a territory, assume a start or name the plan. Opening a game link again keeps the link's game
 facts (`g`, `s`, `pk`, `w`, `na`, `wa`, `st`, `sn`, `sc`, `sm`, `sa`, `ax`) and the saved plan's
-notes, arrows, colours, takes and expansion settings, and its picks unless it has none. Recent plans reopens or deletes them, and a delete can be undone for 5 seconds.
+notes, arrows, colours, takes, assumed starts and expansion settings, and its picks unless it has none. Recent plans reopens or deletes them, and a delete can be undone for 5 seconds.
 
 Each map is a module in `map/maps/`, made from war.app's own data: the map details its map preview
 loads (territories, centres, neighbours, bonuses, distribution modes) and the map maker's drawing.
