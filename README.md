@@ -117,7 +117,8 @@ stands), what each take costs for sure with no luck and straight rounding (the s
 Attack page), and when you're short. A take has to border what you held as its turn started. The
 base income comes from the template's strategy line when the game matches one, else 5; kill rates
 default to 60% and 70%. Bonuses near you lists the bonuses you hold part of or border, with the
-armies to take the rest, cheapest per income first and those another player is in last.
+armies to take the rest, cheapest per income first and those another player is in last. Clear
+takes starts the plan over from turn 1 and keeps your picks and guesses.
 
 Before picking the Take tool works too: your first picks, as many as the game's starts, count as
 your starts, and Armies on starts (`sa`) sets their armies. The Assume tool marks where you think

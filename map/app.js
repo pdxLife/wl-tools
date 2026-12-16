@@ -600,6 +600,7 @@ function renderExpansion() {
     list.appendChild(li);
   }
   $("turnEmpty").hidden = sim.turns.some((t) => t.takes.length);
+  $("clearTakes").disabled = !state.takes.length;
   $("simTotal").textContent = sim.turns.length ? `After turn ${sim.turns.length}: ${sim.owned.size} territories, income ${sim.income}.` : "";
 
   const near = bonusesNear({ map: MAP, mine: sim.owned, others: othersSet(), defendersOf, settings });
@@ -981,6 +982,13 @@ function setupEvents() {
     state.from = null;
     record(before);
     closeNote();
+    render();
+  });
+  $("clearTakes").addEventListener("click", () => {
+    const before = snap();
+    state.takes = [];
+    state.turn = 1;
+    record(before);
     render();
   });
   $("turns").addEventListener("click", (e) => {
