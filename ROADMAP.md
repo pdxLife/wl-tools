@@ -5,19 +5,18 @@ the one before. Tick items off here when they land.
 
 ## 1. Deployment advice
 
-Today the expansion planner counts all your armies wherever they stand: a take only has to border a
-territory you held as the turn started, so a plan can look affordable while the armies are across
-the map. Make it follow where armies are:
+Done: the expansion planner follows where armies stand.
 
-- [ ] Each take attacks from a bordering territory you held as the turn started; territories taken
+- [x] Each take attacks from a bordering territory you held as the turn started; territories taken
       that turn can't attack until the next one.
-- [ ] One army stays behind: an attack uses at most all but one of a territory's armies.
-- [ ] Armies already on the attacking territory count first (start armies, survivors of earlier
-      takes), and the rest is deployed: "Deploy 2 on Argentina, attack Brazil with 3".
-- [ ] A turn is short when its income can't cover the takes from territories next to them; armies
+- [x] One army stays behind: an attack uses at most all but one of a territory's armies.
+- [x] Armies already on the attacking territory count first (start armies, survivors of earlier
+      takes), and the rest is deployed there; leftover income from an earlier turn can be deployed
+      ahead for a later take.
+- [x] A turn is short when its income can't cover the takes from territories next to them; armies
       stuck elsewhere don't hide that.
-- [ ] Still no luck and straight rounding, as now. Local deployments and multi-attack aren't
-      modelled; say so on the page.
+- [x] Still no luck and straight rounding. Local deployments and multi-attack aren't modelled, and
+      the page says so.
 
 ## 2. Opponent plan and comparison
 
@@ -43,7 +42,7 @@ then edit like any plan.
       turn a chosen bonus is finished.
 - [ ] Beam search turn by turn: keep the few hundred best positions and expand each with realistic
       moves (pushes into a nearby bonus, single takes on the border) rather than every subset of
-      takes. Uses the deployment model from step 1.
+      takes. Uses the deployment model from step 1 (`simulate` in `map/sim.js`).
 - [ ] Runs in a Web Worker so the page stays responsive; about 5 turns ahead in around a second, with
       no network requests.
 - [ ] "Best" is against neutrals only. It doesn't plan around the opponent's moves; the comparison

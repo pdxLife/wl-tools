@@ -112,9 +112,13 @@ its game and starts, from the same list as the picks page. Everything is kept af
 With `st` the map shows everyone's starts in their colours, the Starts card lists the players, and
 the Take tool and the Expansion card plan your expansion: pick a turn and click the neutrals you'd
 take on it. Each turn shows its income (the base income plus the bonuses you hold as it starts),
-the armies you can use (that income plus everything above 1 on your territories, wherever it
-stands), what each take costs for sure with no luck and straight rounding (the same sums as the
-Attack page), and when you're short. A take has to border what you held as its turn started. The
+what each take costs for sure with no luck and straight rounding (the same sums as the Attack page),
+where it attacks from, and where to deploy. A take attacks from the bordering territory, held as its
+turn started, with the most armies to spare; one army stays behind, the armies already there count
+first, and the rest is deployed there. Income a turn doesn't need can be deployed for a later take
+on any territory held as that turn started, so the advice may say "3 on Argentina for turn 2"; what's
+left is "where you like". A turn is short when its income can't cover its takes. The selected turn's
+deployments show on the map as green badges. Local deployments and multi-attack aren't counted. The
 base income comes from the template's strategy line when the game matches one, else 5; kill rates
 default to 60% and 70%. Bonuses near you lists the bonuses you hold part of or border, with the
 armies to take the rest, cheapest per income first and those another player is in last. Clear

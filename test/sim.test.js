@@ -43,18 +43,43 @@ test("an attack costs what the Attack page says, with no luck and straight round
   assert.deepEqual(attackCost(2, { income: 5, offense: 100, defense: 0 }), { cost: 2, survivors: 2 });
 });
 
-test("simulates income, armies and bonuses turn by turn", () => {
-  const { turns, owned, income } = simulate({
+test("simulates income, deployments and bonuses turn by turn", () => {
+  const { turns, owned, income, armies } = simulate({
     map: MAP, starts: [1], takes: [[2], [3], [4]], others: new Set(), defendersOf: () => 2, startArmies: 5,
   });
-  assert.deepEqual(turns.map((t) => [t.income, t.available, t.spent, t.short]), [
-    [5, 9, 3, 0],
-    [5, 12, 3, 0],
-    [7, 17, 3, 0],
+  assert.deepEqual(turns.map((t) => [t.income, t.spent, t.short, t.free]), [
+    [5, 3, 0, 5],
+    [5, 3, 0, 3],
+    [7, 3, 0, 5],
   ]);
+  assert.deepEqual(turns[0].takes.map((r) => [r.from, r.deploy, r.survivors]), [[1, 0, 2]], "the start's 4 spare armies are enough");
+  assert.deepEqual(turns[1].deploys, [{ id: 2, armies: 2, forTurn: 2 }], "2 has 1 army to spare, so 2 are deployed there");
   assert.deepEqual(turns[1].finished.map((b) => b.name), ["A"], "bonus A is finished on turn 2 and pays from turn 3");
   assert.deepEqual([...owned].sort(), [1, 2, 3, 4]);
   assert.equal(income, 7);
+  assert.deepEqual([armies.get(1), armies.get(2), armies.get(3), armies.get(4)], [2, 1, 1, 2]);
+});
+
+test("income a turn doesn't need is deployed then for a later take", () => {
+  const { turns } = simulate({ map: MAP, starts: [1], takes: [[], [2]], others: new Set(), defendersOf: () => 2, startArmies: 1 });
+  assert.deepEqual(turns[0].deploys, [{ id: 1, armies: 3, forTurn: 2 }]);
+  assert.equal(turns[0].free, 2);
+  assert.deepEqual(turns[1].deploys, []);
+  assert.equal(turns[1].free, 5);
+  assert.equal(turns[1].short, 0);
+});
+
+test("a later take can't use income from before its source was held", () => {
+  const { turns } = simulate({ map: MAP, starts: [1], takes: [[2], [3]], others: new Set(), defendersOf: () => 2, startArmies: 4 });
+  assert.equal(turns[0].free, 5);
+  assert.deepEqual(turns[1].deploys, [{ id: 2, armies: 2, forTurn: 2 }], "turn 1's income can't go on 2, taken that turn");
+});
+
+test("attacks from the bordering territory with the most armies to spare", () => {
+  const { turns } = simulate({ map: MAP, starts: [2, 4], takes: [[3]], others: new Set(), defendersOf: () => 2, startArmies: 2 });
+  assert.equal(turns[0].takes[0].from, 2, "a tie goes to the lower ID");
+  const after = simulate({ map: MAP, starts: [2, 4], takes: [[1], [3]], others: new Set(), defendersOf: () => 2, startArmies: 2 });
+  assert.equal(after.turns[1].takes[0].from, 4, "2 sent its armies to 1 on turn 1");
 });
 
 test("flags takes that are too far, already yours or another player's, and armies you don't have", () => {
@@ -63,10 +88,11 @@ test("flags takes that are too far, already yours or another player's, and armie
   });
   assert.deepEqual(turns[0].takes.map((r) => r.problem), ["far", "yours", null]);
   assert.equal(turns[0].spent, 3);
-  assert.equal(turns[0].available, 5);
+  assert.deepEqual(turns[0].deploys, [{ id: 1, armies: 3, forTurn: 1 }]);
   assert.deepEqual(turns[1].takes.map((r) => r.problem), ["player", "far"]);
   const short = simulate({ map: MAP, starts: [1], takes: [[2]], others: new Set(), defendersOf: () => 10, startArmies: 1 });
   assert.equal(short.turns[0].short, 11);
+  assert.equal(short.turns[0].free, 0);
 });
 
 test("lists the bonuses near you by armies per income, with other players' last", () => {

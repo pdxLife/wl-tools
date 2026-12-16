@@ -86,19 +86,24 @@ function finishedBonuses(map, owned) {
   return map.bonuses.filter((b) => b.territories.length && b.territories.every((t) => owned.has(t)));
 }
 
-// Turn by turn from your starts: each turn's income (base plus the bonuses you hold as it starts), the armies you
-// can use (income plus everything above 1 on your territories, wherever it stands), what the takes cost, and what's
-// short. Positions are left out: a take only has to border a territory you held when the turn started.
+// Turn by turn from your starts. Each take attacks from the bordering territory, held as the turn started, with the
+// most armies to spare (one stays behind); what it lacks is deployed there. Income a turn doesn't need stays
+// unplaced until a later take can use it: it can go on any territory held as that turn started.
 export function simulate({ map, starts, takes, others, defendersOf, startArmies, settings = SIM_DEFAULTS }) {
   const byId = new Map(map.territories.map((t) => [t.id, t]));
   const owned = new Set(starts);
-  let carried = starts.length * Math.max(0, startArmies - 1);
+  const armies = new Map(starts.map((id) => [id, startArmies]));
+  const spare = (id) => armies.get(id) - 1;
+  const pools = [];
   const turns = [];
   takes.forEach((list, i) => {
+    const turn = i + 1;
     const before = new Set(owned);
     const holding = finishedBonuses(map, before);
     const income = settings.income + holding.reduce((sum, b) => sum + b.value, 0);
-    const available = income + carried;
+    const pool = { left: Math.max(0, income), held: before, deploys: new Map() };
+    pools.push(pool);
+    let short = 0;
     const rows = list.map((id) => {
       const t = byId.get(id);
       const defenders = defendersOf(id);
@@ -108,18 +113,39 @@ export function simulate({ map, starts, takes, others, defendersOf, startArmies,
       else if (others.has(id)) problem = "player";
       else if (!t.next.some((n) => before.has(n))) problem = "far";
       const attack = problem ? null : attackCost(defenders, settings);
-      return { id, defenders, cost: attack?.cost ?? 0, survivors: attack?.survivors ?? 0, problem };
+      if (!problem && !attack) problem = "huge";
+      if (problem) return { id, defenders, cost: 0, survivors: 0, from: null, deploy: 0, problem };
+      const from = t.next.filter((n) => before.has(n)).sort((a, b) => spare(b) - spare(a) || a - b)[0];
+      let need = Math.max(0, attack.cost - spare(from));
+      const deploy = need;
+      for (const p of pools) {
+        if (!need || !p.left || !p.held.has(from)) continue;
+        const d = Math.min(need, p.left);
+        p.left -= d;
+        need -= d;
+        const key = `${from}:${turn}`;
+        const entry = p.deploys.get(key) ?? { id: from, armies: 0, forTurn: turn };
+        entry.armies += d;
+        p.deploys.set(key, entry);
+      }
+      short += need;
+      armies.set(from, armies.get(from) + deploy - attack.cost);
+      armies.set(id, attack.survivors);
+      return { id, defenders, cost: attack.cost, survivors: attack.survivors, from, deploy, problem };
     });
-    const spent = rows.reduce((sum, r) => sum + r.cost, 0);
     for (const r of rows) if (!r.problem) owned.add(r.id);
     const done = new Set(holding.map((b) => b.id));
     const finished = finishedBonuses(map, owned).filter((b) => !done.has(b.id));
-    const left = available - spent;
-    carried = Math.max(0, left) + rows.reduce((sum, r) => sum + Math.max(0, r.survivors - 1), 0);
-    turns.push({ turn: i + 1, income, available, spent, short: Math.max(0, -left), takes: rows, finished });
+    const spent = rows.reduce((sum, r) => sum + r.cost, 0);
+    turns.push({ turn, income, spent, short, takes: rows, finished, pool });
   });
+  for (const t of turns) {
+    t.deploys = [...t.pool.deploys.values()];
+    t.free = t.pool.left;
+    delete t.pool;
+  }
   const income = settings.income + finishedBonuses(map, owned).reduce((sum, b) => sum + b.value, 0);
-  return { turns, owned, income };
+  return { turns, owned, income, armies };
 }
 
 // Bonuses you hold part of or border: what's left to take, what it costs, and whether another player is in it.

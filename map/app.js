@@ -444,10 +444,19 @@ function render() {
     el("rect", { x: x - 7, y: y - 5, width: 14, height: 10, rx: 2.5 }, g);
     el("text", { x, y: y + 0.3 }, g).textContent = `T${turn}`;
   }
+  const sim = runSim();
+  const deployed = new Map();
+  for (const d of sim?.turns[state.turn - 1]?.deploys ?? []) deployed.set(d.id, (deployed.get(d.id) ?? 0) + d.armies);
+  for (const [id, n] of deployed) {
+    const [x, y] = centre(id);
+    const g = el("g", { class: "deploy-badge" }, badges);
+    el("rect", { x: x - 7, y: y + 5, width: 14, height: 9, rx: 2.5 }, g);
+    el("text", { x, y: y + 9.8 }, g).textContent = `+${n}`;
+  }
 
   renderPickList();
   renderPlayers();
-  renderExpansion();
+  renderExpansion(sim);
   renderNotes();
   renderTools();
   $("undo").disabled = !undoStack.length;
@@ -532,8 +541,7 @@ function renderPlayers() {
   $("othersNote").textContent = parts.length ? `Other players' starts: ${parts.join(", ")}.` : "";
 }
 
-function renderExpansion() {
-  const sim = runSim();
+function renderExpansion(sim) {
   $("expandCard").hidden = !sim;
   $("nearCard").hidden = !sim;
   if (!sim) return;
@@ -574,7 +582,7 @@ function renderExpansion() {
     head.className = "turn-head";
     head.innerHTML = `<b></b><span></span>`;
     head.children[0].textContent = `Turn ${t.turn}`;
-    head.children[1].textContent = `income ${t.income} · ${t.spent} of ${t.available} armies${t.short ? ` · ${t.short} short` : ""}`;
+    head.children[1].textContent = `income ${t.income}${t.short ? ` · ${t.short} short` : ""}`;
     li.appendChild(head);
     const takes = document.createElement("ul");
     takes.className = "turn-takes";
@@ -583,11 +591,24 @@ function renderExpansion() {
       row.dataset.id = r.id;
       const name = byId.get(r.id)?.name ?? `#${r.id}`;
       const problem = r.problem === "player" && guessed.get(r.id) === "assumed" ? "assumed" : r.problem;
-      row.textContent = problem ? `${name}: ${PROBLEMS[problem]}` : `${name}: ${r.cost} vs ${r.defenders}, ${r.survivors} left on it`;
+      const from = byId.get(r.from)?.name;
+      row.textContent = problem
+        ? `${name}: ${PROBLEMS[problem]}`
+        : `${name}: ${r.cost} from ${from} vs ${r.defenders}${r.deploy ? `, ${r.deploy} of them deployed` : ""}; ${r.survivors} left on it`;
       if (r.problem) row.className = "problem";
       takes.appendChild(row);
     }
     if (t.takes.length) li.appendChild(takes);
+    const parts = [...t.deploys]
+      .sort((a, b) => a.forTurn - b.forTurn || b.armies - a.armies)
+      .map((d) => `${d.armies} on ${byId.get(d.id)?.name ?? `#${d.id}`}${d.forTurn !== t.turn ? ` for turn ${d.forTurn}` : ""}`);
+    if (t.free > 0) parts.push(`${t.free} where you like`);
+    if (parts.length) {
+      const deploy = document.createElement("p");
+      deploy.className = "small deploy";
+      deploy.textContent = `Deploy ${parts.join(", ")}.`;
+      li.appendChild(deploy);
+    }
     if (t.finished.length) {
       const done = document.createElement("p");
       const net = t.finished.reduce((sum, b) => sum + b.value, 0);
@@ -625,6 +646,7 @@ function signed(n) {
 
 const PROBLEMS = {
   far: "doesn't border what you hold as the turn starts",
+  huge: "needs more armies than the page works out",
   yours: "already yours",
   player: "another player holds it",
   assumed: "you assume another player starts there",
