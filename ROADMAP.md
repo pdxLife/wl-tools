@@ -20,14 +20,16 @@ Done: the expansion planner follows where armies stand.
 
 ## 2. Opponent plan and comparison
 
-- [ ] A You / Opponent switch in the Expansion card. The opponent's plan starts from their known,
+Done: plan the opponent's expansion and compare it with yours.
+
+- [x] A You / Opponent switch in the Expansion card. The opponent's plan starts from their known,
       worked-out and assumed starts; in games with several opponents, choose the player.
-- [ ] The opponent's takes are kept in the link as a new field, `ox`, and in the saved plan (a
-      player mark in `map/plans.js`). The userscript doesn't send it.
-- [ ] A turn-by-turn comparison: both incomes, which bonus each side finishes on which turn, and the
+- [x] The opponent's takes are kept in the link as a new field, `ox` (and `op` for which opponent),
+      and in the saved plan (player marks in `map/plans.js`). The userscript doesn't send them.
+- [x] A turn-by-turn comparison: both incomes, which bonus each side finishes on which turn, and the
       bonuses both plans go for, with who gets there first.
-- [ ] Each side expands as if the other weren't there: the comparison shows who out-expands whom,
-      not who wins a fight. Say so on the page.
+- [x] Each side expands as if the other weren't there: the comparison shows who out-expands whom,
+      not who wins a fight. The page says so.
 
 ## 3. Suggest expansion
 

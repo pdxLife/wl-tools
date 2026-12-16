@@ -3,7 +3,7 @@ import { TEMPLATES } from "../picks/templates.js";
 import { MAPS } from "./maps/index.js";
 import { renderStrategy, strategyFor } from "../strategy-card.js";
 import { KEEP_DAYS, KEY, dropPlan, getPlan, mergeWithSaved, newPlanKey, planId, putPlan, readPlans } from "./plans.js";
-import { MAX_TURNS, SIM_DEFAULTS, baseIncome, bonusesNear, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "./sim.js";
+import { MAX_TURNS, SIM_DEFAULTS, baseIncome, bonusesNear, compare, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "./sim.js";
 
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -55,6 +55,9 @@ const state = {
   startArmies: null,
   armies: new Map(),
   takes: [],
+  oppTakes: [],
+  opp: null,
+  side: "you",
   assumed: new Set(),
   turn: 1,
   sim: { ...SIM_DEFAULTS },
@@ -70,7 +73,7 @@ const undoStack = [];
 const redoStack = [];
 
 function snap() {
-  return JSON.stringify([state.picks, [...state.waste], [...state.notes], state.arrows, state.takes, [...state.assumed]]);
+  return JSON.stringify([state.picks, [...state.waste], [...state.notes], state.arrows, state.takes, [...state.assumed], state.oppTakes, state.opp]);
 }
 
 function record(before) {
@@ -95,9 +98,11 @@ function redo() {
 }
 
 function restore(saved) {
-  const [picks, waste, notes, arrows, takes, assumed] = JSON.parse(saved);
+  const [picks, waste, notes, arrows, takes, assumed, oppTakes, opp] = JSON.parse(saved);
   state.picks = picks;
   state.takes = takes;
+  state.oppTakes = oppTakes;
+  state.opp = opp;
   state.assumed = new Set(assumed);
   state.waste = new Set(waste);
   state.notes = new Map(notes);
@@ -151,8 +156,11 @@ function readHash() {
   state.startArmies = h.has("sa") && Number.isInteger(sa) && sa >= 1 ? sa : null;
   state.armies = readArmies(h.get("ax"));
   state.takes = readTakes(h.get("x"));
+  state.oppTakes = readTakes(h.get("ox"));
+  const op = Number(h.get("op"));
+  state.opp = h.has("op") && Number.isInteger(op) && op >= 1 && op < 40 ? op : null;
   state.assumed = new Set(ids(h.get("as")));
-  state.turn = Math.min(Math.max(state.turn, 1), Math.min(state.takes.length + 1, MAX_TURNS));
+  state.turn = Math.min(Math.max(state.turn, 1), Math.min(sideTakes().length + 1, MAX_TURNS));
   const num = (k, lo, hi) => {
     const n = Number(h.get(k));
     return h.has(k) && Number.isInteger(n) && n >= lo && n <= hi ? n : SIM_DEFAULTS[{ in: "income", ko: "offense", kd: "defense" }[k]];
@@ -177,6 +185,9 @@ function writeHash() {
   if (state.colors) h.set("c", "1");
   const takes = writeTakes(state.takes);
   if (takes) h.set("x", takes);
+  const oppTakes = writeTakes(state.oppTakes);
+  if (oppTakes) h.set("ox", oppTakes);
+  if (state.opp !== null) h.set("op", state.opp);
   if (state.assumed.size) h.set("as", [...state.assumed].sort((a, b) => a - b).join("-"));
   if (state.sim.income !== null) h.set("in", state.sim.income);
   if (state.sim.offense !== SIM_DEFAULTS.offense) h.set("ko", state.sim.offense);
@@ -193,6 +204,7 @@ function cleanToMap() {
   state.arrows = state.arrows.filter(([a, b]) => known(a) && known(b));
   if (state.players) for (const p of state.players) p.starts = p.starts.filter(known);
   state.takes = state.takes.map((t) => t.filter(known));
+  state.oppTakes = state.oppTakes.map((t) => t.filter(known));
   state.assumed = new Set([...state.assumed].filter(known));
 }
 
@@ -217,7 +229,7 @@ function myStarts() {
 }
 
 function canPlan() {
-  return myStarts().length > 0;
+  return plan().starts.length > 0;
 }
 
 function otherStarts() {
@@ -247,9 +259,50 @@ function defendersOf(id) {
   return state.neutral ?? 2;
 }
 
-function takenTurns() {
+function opponents() {
+  if (!state.players) return [{ index: null, name: "Opponent", color: otherColor() }];
+  return state.players.map((p, i) => ({ index: i, name: p.name, color: playerColor(i) })).filter((o) => playerRole(state.players, o.index) === "opponent");
+}
+
+function opponent() {
+  const list = opponents();
+  return list.find((o) => o.index === state.opp) ?? list[0] ?? null;
+}
+
+// Starts you work out or assume can't be told apart by player, so they go to the opponent when there's no one else
+// they could be, or when the chosen opponent's own starts are hidden.
+function theirStarts() {
+  const o = opponent();
+  if (!o) return [];
+  const guesses = [...otherStarts().keys()];
+  if (o.index === null) return guesses;
+  const known = state.players[o.index].starts;
+  return state.players.length === 2 || !known.length ? [...known, ...guesses] : known;
+}
+
+const isOpp = () => state.side === "opp";
+
+function them(capital = false) {
+  const o = opponent();
+  if (o?.index !== null && o) return o.name;
+  return capital ? "The opponent" : "the opponent";
+}
+
+function sideTakes() {
+  return isOpp() ? state.oppTakes : state.takes;
+}
+
+function plan(side = state.side) {
+  if (side !== "opp") return { starts: myStarts(), takes: state.takes, others: othersSet() };
+  const starts = theirStarts();
+  const others = new Set([...othersSet(), ...myStarts()]);
+  for (const id of starts) others.delete(id);
+  return { starts, takes: state.oppTakes, others };
+}
+
+function takenTurns(takes = state.takes) {
   const turns = new Map();
-  state.takes.forEach((list, i) => list.forEach((id) => turns.set(id, i + 1)));
+  takes.forEach((list, i) => list.forEach((id) => turns.set(id, i + 1)));
   return turns;
 }
 
@@ -258,10 +311,10 @@ function simSettings() {
   return { ...state.sim, income };
 }
 
-function runSim() {
-  const starts = myStarts();
+function runSim(side = state.side) {
+  const { starts, takes, others } = plan(side);
   if (!starts.length) return null;
-  return simulate({ map: MAP, starts, takes: state.takes, others: othersSet(), defendersOf, startArmies: state.startArmies ?? 1, settings: simSettings() });
+  return simulate({ map: MAP, starts, takes, others, defendersOf, startArmies: state.startArmies ?? 1, settings: simSettings() });
 }
 
 function maxPicks() {
@@ -368,7 +421,7 @@ function render() {
   const after = !!state.players;
   const owners = ownerOf();
   const others = otherStarts();
-  const taken = takenTurns();
+  const taken = takesShown();
   const pickable = after ? null : state.pickable;
   for (const [id, p] of shapes) {
     p.classList.toggle("waste", state.waste.has(id));
@@ -383,7 +436,7 @@ function render() {
     p.classList.toggle("taken", owner === undefined && !other && taken.has(id));
     if (owner !== undefined) p.style.setProperty("--p", playerColor(owner));
     else if (other) p.style.setProperty("--p", otherColor());
-    else if (taken.has(id)) p.style.setProperty("--p", myColor());
+    else if (taken.has(id)) p.style.setProperty("--p", taken.get(id).color);
     else p.style.removeProperty("--p");
   }
   $("frame").classList.toggle("colors", state.colors);
@@ -437,14 +490,17 @@ function render() {
       el("text", { x, y: y + 0.3 }, g).textContent = n;
     }
   }
-  for (const [id, turn] of taken) {
+  for (const [id, { turn, color, active }] of taken) {
     const [x, y] = centre(id);
-    const g = el("g", { class: "take-badge" }, badges);
-    g.style.setProperty("--p", myColor());
+    const g = el("g", { class: active ? "take-badge" : "take-badge other-side" }, badges);
+    g.style.setProperty("--p", color);
     el("rect", { x: x - 7, y: y - 5, width: 14, height: 10, rx: 2.5 }, g);
     el("text", { x, y: y + 0.3 }, g).textContent = `T${turn}`;
   }
-  const sim = runSim();
+  const mine = runSim("you");
+  if (!mine) state.side = "you";
+  const theirs = mine ? runSim("opp") : null;
+  const sim = isOpp() ? theirs : mine;
   const deployed = new Map();
   for (const d of sim?.turns[state.turn - 1]?.deploys ?? []) deployed.set(d.id, (deployed.get(d.id) ?? 0) + d.armies);
   for (const [id, n] of deployed) {
@@ -457,6 +513,7 @@ function render() {
   renderPickList();
   renderPlayers();
   renderExpansion(sim);
+  renderCompare(mine, theirs);
   renderNotes();
   renderTools();
   $("undo").disabled = !undoStack.length;
@@ -467,13 +524,23 @@ function render() {
   renderStrategy($("strategyCard"), strategyFor(fittingTemplates().map((t) => t.id)));
 }
 
+function takesShown() {
+  const out = new Map();
+  const sides = [["you", state.takes, myColor()], ["opp", state.oppTakes, opponent()?.color ?? OTHERS]];
+  if (!isOpp()) sides.reverse();
+  for (const [side, takes, color] of sides) for (const [id, turn] of takenTurns(takes)) out.set(id, { turn, color, active: side === state.side });
+  return out;
+}
+
 function renderTools() {
   if (state.tool === "take" && !canPlan()) state.tool = "pick";
   for (const b of $("tools").children) b.classList.toggle("on", b.dataset.tool === state.tool);
   $("tools").querySelector('[data-tool="take"]').hidden = !canPlan();
   $("frame").dataset.tool = state.tool;
   $("colors").checked = state.colors;
-  $("hint").textContent = state.tool === "arrow" && state.from ? `Now click where the arrow from ${byId.get(state.from).name} goes. Esc cancels.` : HINTS[state.tool];
+  $("hint").textContent = state.tool === "arrow" && state.from
+    ? `Now click where the arrow from ${byId.get(state.from).name} goes. Esc cancels.`
+    : state.tool === "take" && isOpp() ? `Click territories ${them()} takes on the turn chosen under Expansion. Click a take again to drop it.` : HINTS[state.tool];
 }
 
 function renderPickList() {
@@ -541,30 +608,66 @@ function renderPlayers() {
   $("othersNote").textContent = parts.length ? `Other players' starts: ${parts.join(", ")}.` : "";
 }
 
+function renderSides() {
+  const box = $("sides");
+  box.textContent = "";
+  const o = opponent();
+  for (const [side, label] of [["you", "You"], ["opp", o?.name ?? "Opponent"]]) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.side = side;
+    b.textContent = label;
+    b.classList.toggle("on", side === state.side);
+    b.setAttribute("aria-pressed", side === state.side);
+    if (side === "opp") b.style.setProperty("--p", o?.color ?? OTHERS);
+    box.appendChild(b);
+  }
+  const list = opponents();
+  const pick = $("oppPick");
+  pick.parentElement.hidden = list.length < 2;
+  pick.textContent = "";
+  for (const p of list) pick.appendChild(new Option(p.name, p.index, false, p.index === o?.index));
+}
+
+function startsNote() {
+  if (isOpp()) {
+    const known = ownerOf();
+    const guessed = otherStarts();
+    const starts = theirStarts();
+    if (!starts.length) return `Choose Assume and click where you think ${them()} starts to plan their expansion.`;
+    const count = (k) => starts.filter((id) => (k === "known" ? known.has(id) : guessed.get(id) === k)).length;
+    const parts = [[count("known"), "known"], [count("deduced"), "worked out from your picks"], [count("assumed"), "you assume"]].filter(([n]) => n).map(([n, k]) => `${n} ${k}`);
+    return `${them(true)}'s plan starts from ${starts.length === 1 ? "1 start" : `${starts.length} starts`}: ${parts.join(", ")}.`;
+  }
+  if (state.players) return "";
+  const mine = myStarts();
+  const skipped = state.picks.slice(0, state.picks.indexOf(mine[mine.length - 1])).some((id) => state.assumed.has(id));
+  const count = mine.length === 1 ? "pick" : `${mine.length} picks`;
+  const verb = mine.length === 1 ? "counts as your start" : "count as your starts";
+  return skipped ? `Before picking, your top ${count} that you don't assume another player gets ${verb}.` : `Before picking, your first ${count} ${verb}.`;
+}
+
 function renderExpansion(sim) {
-  $("expandCard").hidden = !sim;
+  const mine = state.side === "you" ? sim : runSim("you");
+  $("expandCard").hidden = !mine;
   $("nearCard").hidden = !sim;
-  if (!sim) return;
+  if (!mine) return;
+  renderSides();
+  const opp = isOpp();
+  const who = opp ? them() : "you";
   const settings = simSettings();
   for (const [id, k] of [["simIncome", "income"], ["simOffense", "offense"], ["simDefense", "defense"]]) {
     if (document.activeElement !== $(id)) $(id).value = settings[k];
   }
   if (document.activeElement !== $("simStarts")) $("simStarts").value = state.startArmies ?? 1;
-  const before = $("simBefore");
-  before.hidden = !!state.players;
-  if (!state.players) {
-    const mine = myStarts();
-    const skipped = state.picks.slice(0, state.picks.indexOf(mine[mine.length - 1])).some((id) => state.assumed.has(id));
-    const count = mine.length === 1 ? "pick" : `${mine.length} picks`;
-    const verb = mine.length === 1 ? "counts as your start" : "count as your starts";
-    before.textContent = skipped
-      ? `Before picking, your top ${count} that you don't assume another player gets ${verb}.`
-      : `Before picking, your first ${count} ${verb}.`;
-  }
+  const note = startsNote();
+  $("simBefore").hidden = !note;
+  $("simBefore").textContent = note;
   const guessed = otherStarts();
+  const takes = sideTakes();
   const turns = $("turns");
   turns.textContent = "";
-  const shown = Math.min(Math.max(state.takes.length + 1, state.turn), MAX_TURNS);
+  const shown = sim ? Math.min(Math.max(takes.length + 1, state.turn), MAX_TURNS) : 0;
   for (let t = 1; t <= shown; t++) {
     const b = document.createElement("button");
     b.type = "button";
@@ -575,7 +678,7 @@ function renderExpansion(sim) {
   }
   const list = $("turnList");
   list.textContent = "";
-  for (const t of sim.turns) {
+  for (const t of sim?.turns ?? []) {
     const li = document.createElement("li");
     li.classList.toggle("short", t.short > 0);
     const head = document.createElement("div");
@@ -584,8 +687,8 @@ function renderExpansion(sim) {
     head.children[0].textContent = `Turn ${t.turn}`;
     head.children[1].textContent = `income ${t.income}${t.short ? ` · ${t.short} short` : ""}`;
     li.appendChild(head);
-    const takes = document.createElement("ul");
-    takes.className = "turn-takes";
+    const rows = document.createElement("ul");
+    rows.className = "turn-takes";
     for (const r of t.takes) {
       const row = document.createElement("li");
       row.dataset.id = r.id;
@@ -593,16 +696,16 @@ function renderExpansion(sim) {
       const problem = r.problem === "player" && guessed.get(r.id) === "assumed" ? "assumed" : r.problem;
       const from = byId.get(r.from)?.name;
       row.textContent = problem
-        ? `${name}: ${PROBLEMS[problem]}`
+        ? `${name}: ${problemText(problem, opp)}`
         : `${name}: ${r.cost} from ${from} vs ${r.defenders}${r.deploy ? `, ${r.deploy} of them deployed` : ""}; ${r.survivors} left on it`;
       if (r.problem) row.className = "problem";
-      takes.appendChild(row);
+      rows.appendChild(row);
     }
-    if (t.takes.length) li.appendChild(takes);
+    if (t.takes.length) li.appendChild(rows);
     const parts = [...t.deploys]
       .sort((a, b) => a.forTurn - b.forTurn || b.armies - a.armies)
       .map((d) => `${d.armies} on ${byId.get(d.id)?.name ?? `#${d.id}`}${d.forTurn !== t.turn ? ` for turn ${d.forTurn}` : ""}`);
-    if (t.free > 0) parts.push(`${t.free} where you like`);
+    if (t.free > 0) parts.push(`${t.free} where ${opp ? "they" : "you"} like`);
     if (parts.length) {
       const deploy = document.createElement("p");
       deploy.className = "small deploy";
@@ -620,11 +723,15 @@ function renderExpansion(sim) {
     }
     list.appendChild(li);
   }
-  $("turnEmpty").hidden = sim.turns.some((t) => t.takes.length);
-  $("clearTakes").disabled = !state.takes.length;
-  $("simTotal").textContent = sim.turns.length ? `After turn ${sim.turns.length}: ${sim.owned.size} territories, income ${sim.income}.` : "";
+  $("turnEmpty").hidden = !sim || sim.turns.some((t) => t.takes.length);
+  $("turnEmpty").textContent = `Choose a turn, then click the neutral territories ${opp ? `${who} would` : "you'd"} take on it.`;
+  $("clearTakes").disabled = !takes.length;
+  $("simTotal").textContent = sim?.turns.length ? `After turn ${sim.turns.length}: ${sim.owned.size} territories, income ${sim.income}.` : "";
+  if (!sim) return;
 
-  const near = bonusesNear({ map: MAP, mine: sim.owned, others: othersSet(), defendersOf, settings });
+  $("nearTitle").textContent = `Bonuses near ${who}`;
+  $("nearEmpty").textContent = `No bonuses next to ${opp ? "their" : "your"} territories.`;
+  const near = bonusesNear({ map: MAP, mine: sim.owned, others: plan().others, defendersOf, settings });
   const nearList = $("nearList");
   nearList.textContent = "";
   for (const n of near.slice(0, 12)) {
@@ -640,14 +747,76 @@ function renderExpansion(sim) {
   $("nearEmpty").hidden = near.length > 0;
 }
 
+function renderCompare(mine, theirs) {
+  const show = !!mine && !!theirs && (state.takes.length > 0 || state.oppTakes.length > 0);
+  $("compareCard").hidden = !show;
+  if (!show) return;
+  const name = them();
+  const c = compare(MAP, mine, theirs);
+  $("compareTitle").textContent = `You and ${name}`;
+  $("compareThem").textContent = opponent().name;
+  const body = $("compareRows");
+  body.textContent = "";
+  const cell = (row, income, other, finished, planned) => {
+    const td = document.createElement("td");
+    td.className = [income > other ? "ahead" : "", planned ? "" : "muted"].filter(Boolean).join(" ");
+    td.textContent = income;
+    if (!planned) td.title = "No takes planned this turn";
+    if (finished.length) {
+      const b = document.createElement("small");
+      b.textContent = finished.map((f) => `${f.name} ${signed(f.value)}`).join(", ");
+      td.appendChild(b);
+    }
+    row.appendChild(td);
+  };
+  for (const t of c.turns) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.textContent = t.turn;
+    tr.appendChild(th);
+    cell(tr, t.mine, t.theirs, t.mineFinished, t.minePlanned);
+    cell(tr, t.theirs, t.mine, t.theirsFinished, t.theirsPlanned);
+    body.appendChild(tr);
+  }
+  $("compareTotal").textContent = `After turn ${c.turns.length}: you ${c.mine.territories} territories, income ${c.mine.income}; ${name} ${c.theirs.territories}, income ${c.theirs.income}.`;
+  const when = (t) => (t === 0 ? "from the start" : `on turn ${t}`);
+  const bonuses = $("compareBonuses");
+  bonuses.textContent = "";
+  for (const b of c.bonuses) {
+    const li = bonuses.appendChild(document.createElement("li"));
+    li.dataset.bonus = b.bonus.id;
+    let text;
+    if (b.mine === null && b.theirs === null) text = "neither plan finishes it";
+    else if (b.theirs === null) text = `only you finish it, ${when(b.mine)}`;
+    else if (b.mine === null) text = `only ${name} finishes it, ${when(b.theirs)}`;
+    else if (b.mine === b.theirs) text = `both ${when(b.mine)}`;
+    else text = `you ${when(b.mine)}, ${name} ${when(b.theirs)}: ${b.mine < b.theirs ? "you" : name} first`;
+    li.textContent = `${b.bonus.name} ${signed(b.bonus.value)}: ${text}`;
+  }
+  $("compareBonusBox").hidden = !c.bonuses.length;
+  const lands = $("compareLands");
+  lands.textContent = "";
+  for (const t of c.territories) {
+    const li = lands.appendChild(document.createElement("li"));
+    li.dataset.id = t.id;
+    const first = t.mine === t.theirs ? "the same turn, so move order decides" : `${t.mine < t.theirs ? "you" : name} first`;
+    li.textContent = `${byId.get(t.id)?.name ?? `#${t.id}`}: you on turn ${t.mine}, ${name} on turn ${t.theirs}; ${first}`;
+  }
+  $("compareLandBox").hidden = !c.territories.length;
+}
+
 function signed(n) {
   return n < 0 ? `−${-n}` : `+${n}`;
 }
 
+function problemText(problem, opp) {
+  if (problem === "far") return `doesn't border what ${opp ? "they hold" : "you hold"} as the turn starts`;
+  if (problem === "yours") return opp ? "already theirs" : "already yours";
+  return PROBLEMS[problem];
+}
+
 const PROBLEMS = {
-  far: "doesn't border what you hold as the turn starts",
   huge: "needs more armies than the page works out",
-  yours: "already yours",
   player: "another player holds it",
   assumed: "you assume another player starts there",
   unknown: "not on this map",
@@ -697,24 +866,29 @@ function clickTerritory(id) {
       }
       break;
     case "take": {
-      const at = state.takes.findIndex((t) => t.includes(id));
-      if (at >= 0) state.takes[at] = state.takes[at].filter((t) => t !== id);
-      else if (otherStarts().get(id) === "assumed") return flash(`You assume another player starts on ${byId.get(id).name}. Choose Assume and click it to drop the guess.`);
-      else if (ownerOf().has(id) || otherStarts().has(id) || myStarts().includes(id)) return flash(`${byId.get(id).name} is a start: take neutral territories.`);
+      const name = byId.get(id).name;
+      const takes = sideTakes();
+      const at = takes.findIndex((t) => t.includes(id));
+      if (at >= 0) takes[at] = takes[at].filter((t) => t !== id);
+      else if (isOpp() && theirStarts().includes(id)) return flash(`${name} is ${them()}'s start: take neutral territories.`);
+      else if (otherStarts().get(id) === "assumed") return flash(`You assume another player starts on ${name}. Choose Assume and click it to drop the guess.`);
+      else if (ownerOf().has(id) || otherStarts().has(id) || myStarts().includes(id)) return flash(`${name} is a start: take neutral territories.`);
       else {
-        while (state.takes.length < state.turn) state.takes.push([]);
-        state.takes[state.turn - 1].push(id);
+        while (takes.length < state.turn) takes.push([]);
+        takes[state.turn - 1].push(id);
       }
-      while (state.takes.length && !state.takes[state.takes.length - 1].length) state.takes.pop();
+      while (takes.length && !takes[takes.length - 1].length) takes.pop();
       break;
     }
     case "assume": {
       const name = byId.get(id).name;
       const turn = takenTurns().get(id);
+      const theirTurn = takenTurns(state.oppTakes).get(id);
       if (state.assumed.has(id)) state.assumed.delete(id);
       else if (state.players?.[0]?.starts.includes(id)) return flash(`${name} is your start.`);
       else if (ownerOf().has(id) || otherStarts().has(id)) return flash(`${name} is already known to be another player's start.`);
       else if (turn) return flash(`You take ${name} on turn ${turn}: drop that take first.`);
+      else if (theirTurn) return flash(`${them(true)} takes ${name} on turn ${theirTurn}: drop that take first.`);
       else state.assumed.add(id);
       break;
     }
@@ -722,6 +896,7 @@ function clickTerritory(id) {
       if (state.picks.includes(id)) clearPinnedBonus();
       state.assumed.delete(id);
       state.takes = state.takes.map((t) => t.filter((x) => x !== id));
+      state.oppTakes = state.oppTakes.map((t) => t.filter((x) => x !== id));
       state.picks = state.picks.filter((p) => p !== id);
       state.waste.delete(id);
       state.notes.delete(id);
@@ -780,7 +955,11 @@ function territoryOwnerLine(id) {
   if (other === "deduced") return `<span class="muted">Another player's start, worked out from your picks</span>`;
   if (other === "assumed") return `<span class="muted">You assume another player starts here</span>`;
   const turn = takenTurns().get(id);
-  return turn ? `<span class="muted">You take it on turn ${turn}</span>` : "";
+  const theirs = takenTurns(state.oppTakes).get(id);
+  const lines = [];
+  if (turn) lines.push(`<span class="muted">You take it on turn ${turn}</span>`);
+  if (theirs) lines.push(`<span class="muted">${esc(them(true))} takes it on turn ${theirs}</span>`);
+  return lines.join("");
 }
 
 let pinnedBonus = null;
@@ -993,10 +1172,11 @@ function setupEvents() {
     window.open(`../picks/#${h.toString()}`, "_blank", "noopener");
   });
   $("clearAll").addEventListener("click", () => {
-    if (!confirm("Clear all picks, wastelands, notes, arrows, takes and guessed starts?")) return;
+    if (!confirm("Clear all picks, wastelands, notes, arrows, both plans' takes and guessed starts?")) return;
     const before = snap();
     state.picks = [];
     state.takes = [];
+    state.oppTakes = [];
     state.assumed.clear();
     state.waste.clear();
     state.notes.clear();
@@ -1008,8 +1188,24 @@ function setupEvents() {
   });
   $("clearTakes").addEventListener("click", () => {
     const before = snap();
-    state.takes = [];
+    if (isOpp()) state.oppTakes = [];
+    else state.takes = [];
     state.turn = 1;
+    record(before);
+    render();
+  });
+  $("sides").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-side]");
+    if (!b || b.dataset.side === state.side) return;
+    state.side = b.dataset.side;
+    state.turn = Math.min(state.turn, sideTakes().length + 1);
+    render();
+  });
+  $("oppPick").addEventListener("change", () => {
+    const before = snap();
+    const first = opponents()[0]?.index;
+    const n = Number($("oppPick").value);
+    state.opp = n === first ? null : n;
     record(before);
     render();
   });
@@ -1072,7 +1268,7 @@ function currentId() {
 }
 
 function hasMarks() {
-  return state.picks.length > 0 || state.notes.size > 0 || state.arrows.length > 0 || state.takes.length > 0 || state.assumed.size > 0 || state.name !== "";
+  return state.picks.length > 0 || state.notes.size > 0 || state.arrows.length > 0 || state.takes.length > 0 || state.oppTakes.length > 0 || state.assumed.size > 0 || state.name !== "";
 }
 
 function fittingTemplates() {
@@ -1180,6 +1376,7 @@ function deletePlan(id) {
     const before = snap();
     state.picks = [];
     state.takes = [];
+    state.oppTakes = [];
     state.assumed.clear();
     state.notes.clear();
     state.arrows = [];
