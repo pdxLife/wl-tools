@@ -170,6 +170,10 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .take-badge rect { fill: var(--p); stroke: #fff; stroke-width: 0.8; }
 .take-badge text { fill: #fff; font: 700 6px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
 .take-badge { pointer-events: none; }
+.deploy-badge { pointer-events: none; }
+.deploy-badge rect { fill: var(--win); stroke: var(--bg); stroke-width: 0.8; }
+.deploy-badge text { fill: var(--bg); font: 700 6px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.turn-list .deploy { margin: 4px 0 0; }
 .pick-list li.got .no { background: var(--accent); color: var(--accent-fg); }
 .legend.players li { cursor: default; }
 .legend.players .sw { background: var(--p); }
