@@ -101,8 +101,14 @@ its game and starts, from the same list as the picks page. Everything is kept af
 - `a`: arrows as `from_to` pairs joined with `,`; `t`: a note as `id:text`, once per note; `c=1`:
   bonus colours instead of plain territories.
 
-The userscript could send `m`, `gid`, `g`, `s`, `p`, `w`, `pk`, `na` and `wa` from a game; it doesn't
-yet.
+### Links from the userscript
+
+The userscript's Map button, next to its Pick combinations button, opens this page from a game
+(`PICK_MAP_URL` in the userscript). It sends `m`, `gid`, `g`, `s`, `na`, `wa`, `p`, `w` and `pk`, so
+the address `/wl-tools/map/` and these fields must keep working as described above. Only `m` is
+always there: `gid` comes with a game ID, `g` and `s` when the game's settings are known, `p` once
+the player has picks, `w` and `wa` when there are wastelands, and `na` and `pk` when the game's
+starting standings can be read. The userscript never sends `pl`, `a`, `t` or `c`.
 
 Plans are also saved in the browser (`localStorage`, key `wl-tools.map-plans`), one per game, and
 kept 7 days after their last change, at most 50. Nothing is saved until you pick, write a note,

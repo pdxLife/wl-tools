@@ -8,8 +8,9 @@
   Before deleting a branch whose commits aren't in `main`, check that its content already is (for
   example, it was squash-merged); otherwise ask first.
 - **Keep the userscript's links working.** The picks page's link parameters `g`, `s`, `p`,
-  `settings` and `got`, and its address, are used by the War.app userscript (README, "Links from
-  the userscript"). Don't rename or drop them; if one has to change, say so, since the userscript
-  then needs a release too.
+  `settings` and `got`, the map page's `m`, `gid`, `g`, `s`, `na`, `wa`, `p`, `w` and `pk`, and both
+  pages' addresses are used by the War.app userscript (README, "Links from the userscript" under
+  each page). Don't rename or drop them; if one has to change, say so, since the userscript then
+  needs a release too.
 - **Stop previews after a merge.** Once a pull request is merged, stop any preview servers started
   to check it.
