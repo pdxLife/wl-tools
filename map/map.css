@@ -54,7 +54,8 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .map-frame.panning { cursor: grabbing; }
 .map-frame[data-tool="pick"] .terr, .map-frame[data-tool="waste"] .terr,
 .map-frame[data-tool="note"] .terr, .map-frame[data-tool="arrow"] .terr,
-.map-frame[data-tool="erase"] .terr { cursor: pointer; }
+.map-frame[data-tool="erase"] .terr, .map-frame[data-tool="take"] .terr,
+.map-frame[data-tool="assume"] .terr { cursor: pointer; }
 
 .terr { fill: var(--map-land); stroke: var(--map-edge); stroke-width: 0.6; stroke-linejoin: round; transition: fill 0.1s; }
 .colors .terr.b { fill: color-mix(in srgb, var(--b) 32%, var(--map-land)); stroke: var(--b); stroke-width: 1.1; }
@@ -187,4 +188,6 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .turn-list .finished { margin: 4px 0 0; color: var(--win); font-weight: 600; }
 .colors .terr.b.owned { fill: color-mix(in srgb, var(--p) 62%, var(--map-land)); }
 .colors .terr.b.taken { fill: color-mix(in srgb, var(--p) 26%, var(--map-land)); stroke: var(--p); }
+.terr.assumed, .colors .terr.b.assumed { fill: color-mix(in srgb, var(--p) 22%, var(--map-land)); stroke: var(--p); stroke-width: 1.4; stroke-dasharray: 3 2; }
+.terr.picked.assumed { fill: color-mix(in srgb, var(--p) 22%, color-mix(in srgb, var(--map-pick) 30%, var(--map-land))); }
 .turn-list .finished.lower { color: var(--danger); }

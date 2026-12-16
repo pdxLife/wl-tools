@@ -19,7 +19,7 @@
 <main>
   <header class="page-head">
     <h1 id="mapName">Map planner</h1>
-    <p class="lede">Number your picks, mark wastelands, and pin notes and arrows. After picking, see everyone's starts and plan your expansion turn by turn. Your plan is saved in this browser for 7 days and kept in the link.</p>
+    <p class="lede">Number your picks, mark wastelands, and pin notes and arrows. Plan your expansion turn by turn, with the starts you see, the ones your picks give away, and the ones you assume. Your plan is saved in this browser for 7 days and kept in the link.</p>
   </header>
 
   <div class="map-layout">
@@ -40,6 +40,7 @@
           <button type="button" data-tool="arrow">Arrow<kbd>4</kbd></button>
           <button type="button" data-tool="erase">Erase<kbd>5</kbd></button>
           <button type="button" data-tool="take" hidden>Take<kbd>6</kbd></button>
+          <button type="button" data-tool="assume">Assume<kbd>7</kbd></button>
         </div>
         <button type="button" class="btn" id="undo" disabled>Undo<kbd id="undoKey">Ctrl+Z</kbd></button>
         <button type="button" class="btn" id="redo" disabled>Redo<kbd id="redoKey">Ctrl+Y</kbd></button>
@@ -88,6 +89,7 @@
         <h2>Starts</h2>
         <ul class="legend players" id="playerList"></ul>
         <p class="small muted" id="playersNote" hidden>Hidden: starts the fog kept from you at turn 1.</p>
+        <p class="small muted" id="othersNote" hidden></p>
       </section>
 
       <section class="card" id="expandCard" hidden>
@@ -96,7 +98,9 @@
           <label>Base income <input type="number" id="simIncome" min="-1000" max="1000" step="1"></label>
           <label>Attack kills % <input type="number" id="simOffense" min="1" max="100" step="1"></label>
           <label>Defence kills % <input type="number" id="simDefense" min="0" max="100" step="1"></label>
+          <label>Armies on starts <input type="number" id="simStarts" min="1" max="1000" step="1"></label>
         </div>
+        <p class="small muted" id="simBefore" hidden></p>
         <div class="chips turns" id="turns" role="group" aria-label="Turn to take on"></div>
         <ol class="turn-list" id="turnList"></ol>
         <p class="empty" id="turnEmpty">Choose a turn, then click the neutral territories you'd take on it.</p>

@@ -60,6 +60,17 @@ export function writeTakes(turns) {
   return out.join(",");
 }
 
+// Each player gets the highest free pick on their list, so a pick ranked above your lowest start that you didn't get
+// was already another player's when you got that start.
+export function deducedStarts(picks, mine) {
+  const got = new Set(mine);
+  let last = -1;
+  picks.forEach((id, i) => {
+    if (got.has(id)) last = i;
+  });
+  return picks.slice(0, last + 1).filter((id) => !got.has(id));
+}
+
 function killSettings(s) {
   return { ...DEFAULTS, offense: s.offense / 100, defense: s.defense / 100 };
 }

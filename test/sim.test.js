@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attackCost, baseIncome, bonusesNear, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "../map/sim.js";
+import { attackCost, baseIncome, bonusesNear, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "../map/sim.js";
 
 // 1-2-3-4-5 in a row; bonus A (+2) is 1, 2, 3 and bonus B (+3) is 4, 5.
 const MAP = {
@@ -73,6 +73,14 @@ test("lists the bonuses near you by armies per income, with other players' last"
   const near = bonusesNear({ map: MAP, mine: new Set([3]), others: new Set([5]), defendersOf: () => 2 });
   assert.deepEqual(near.map((n) => [n.bonus.name, n.left, n.armies, n.blocked]), [["A", 2, 6, 0], ["B", 2, 3, 1]]);
   assert.deepEqual(bonusesNear({ map: MAP, mine: new Set([1, 2, 3]), others: new Set(), defendersOf: () => 2 }).map((n) => n.bonus.name), ["B"]);
+});
+
+test("works out other players' starts from the picks above your lowest start", () => {
+  assert.deepEqual(deducedStarts([1, 2, 3, 4, 5, 6], [1, 4]), [2, 3]);
+  assert.deepEqual(deducedStarts([1, 2, 3, 4], [1, 2]), [], "got the top of the list");
+  assert.deepEqual(deducedStarts([1, 2, 3], [9]), [], "random starts only");
+  assert.deepEqual(deducedStarts([1, 2, 3], [3, 9]), [1, 2]);
+  assert.deepEqual(deducedStarts([], [3]), []);
 });
 
 test("reads the base income from a template's strategy line", () => {
