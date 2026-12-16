@@ -88,3 +88,16 @@ test("facts the link leaves out come from the plan", () => {
   assert.equal(out.get("s"), "4");
   assert.equal(out.get("w"), "9");
 });
+
+test("a game link's starts are game facts, and the plan's takes and expansion settings are kept", () => {
+  const link = new URLSearchParams("m=7224&gid=1&st=3-21,9&sn=KKND|ake&sc=943e3e-ff00b1&sa=2&ax=5.4");
+  const saved = new URLSearchParams("m=7224&gid=1&st=3,9&sn=old|old&sa=5&x=4-5,6&in=3&ko=75&kd=60");
+  const out = mergeWithSaved(link, saved);
+  assert.equal(out.get("st"), "3-21,9");
+  assert.equal(out.get("sn"), "KKND|ake");
+  assert.equal(out.get("sc"), "943e3e-ff00b1");
+  assert.equal(out.get("sa"), "2");
+  assert.equal(out.get("ax"), "5.4");
+  assert.equal(out.get("x"), "4-5,6");
+  assert.deepEqual([out.get("in"), out.get("ko"), out.get("kd")], ["3", "75", "60"]);
+});

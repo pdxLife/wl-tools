@@ -161,3 +161,30 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .plan-list li.current .plan-open { cursor: default; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 16px; border-radius: 8px; background: var(--fg); color: var(--bg); box-shadow: 0 4px 16px rgb(0 0 0 / 0.2); font-size: 14px; z-index: 20; }
 .toast[hidden] { display: none; }
+
+.terr.owned { fill: color-mix(in srgb, var(--p) 62%, var(--map-land)); }
+.terr.taken { fill: color-mix(in srgb, var(--p) 26%, var(--map-land)); stroke: var(--p); }
+.army.own { fill: #fff; stroke: rgba(0, 0, 0, 0.55); }
+.pick-badge.small text { font-size: 5px; }
+.take-badge rect { fill: var(--p); stroke: #fff; stroke-width: 0.8; }
+.take-badge text { fill: #fff; font: 700 6px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+.take-badge { pointer-events: none; }
+.pick-list li.got .no { background: var(--accent); color: var(--accent-fg); }
+.legend.players li { cursor: default; }
+.legend.players .sw { background: var(--p); }
+.legend.near li.blocked { opacity: 0.6; }
+.sim-settings { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 13px; }
+.sim-settings label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
+.sim-settings input { width: 84px; }
+.chips.turns { margin-bottom: 8px; }
+.turn-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.turn-list > li { padding: 6px 0; border-top: 1px solid var(--line); }
+.turn-list > li.short .turn-head span { color: var(--danger); font-weight: 600; }
+.turn-head { display: flex; justify-content: space-between; gap: 8px; }
+.turn-head span { color: var(--muted); }
+.turn-takes { margin: 4px 0 0; padding-left: 16px; }
+.turn-takes li.problem { color: var(--danger); }
+.turn-list .finished { margin: 4px 0 0; color: var(--win); font-weight: 600; }
+.colors .terr.b.owned { fill: color-mix(in srgb, var(--p) 62%, var(--map-land)); }
+.colors .terr.b.taken { fill: color-mix(in srgb, var(--p) 26%, var(--map-land)); stroke: var(--p); }
+.turn-list .finished.lower { color: var(--danger); }
