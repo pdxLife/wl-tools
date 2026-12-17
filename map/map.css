@@ -191,6 +191,12 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .turn-head span { color: var(--muted); }
 .turn-takes { margin: 4px 0 0; padding-left: 16px; }
 .turn-takes li.problem { color: var(--danger); }
+.turn-takes .order { display: grid; grid-template-columns: 1fr auto auto; align-items: center; column-gap: 4px; margin-top: 2px; }
+.order-note { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.turn-takes .order.problem .order-note { color: var(--danger); }
+.turn-takes .order-armies { width: 4.5em; min-height: 0; padding: 1px 4px; font-size: 13px; }
+.order-drop { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; }
+.order-drop:hover { color: var(--danger); }
 .turn-list .finished { margin: 4px 0 0; color: var(--win); font-weight: 600; }
 .colors .terr.b.owned { fill: color-mix(in srgb, var(--p) 62%, var(--map-land)); }
 .colors .terr.b.taken { fill: color-mix(in srgb, var(--p) 26%, var(--map-land)); stroke: var(--p); }

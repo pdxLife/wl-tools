@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attackCost, baseIncome, bonusIncome, bonusesNear, compare, deducedStarts, foldBonuses, payouts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, templateRules, territoryIncome, writeTakes } from "../map/sim.js";
+import { attackCost, baseIncome, bonusIncome, bonusesNear, compare, deducedStarts, foldBonuses, payouts, playerRole, readArmies, readPlayers, readTakes, readTurns, simulate, writeTurns, templateArmies, templateRules, territoryIncome, writeTakes } from "../map/sim.js";
 
 // 1-2-3-4-5 in a row; bonus A (+2) is 1, 2, 3 and bonus B (+3) is 4, 5.
 const MAP = {
@@ -229,4 +229,45 @@ test("a turn's takes share out the sources so no take is left short by an earlie
   const turn = simulate({ map, starts: [1, 2], takes: [[3, 4]], others: new Set(), defendersOf: () => 2, startArmies: 3, settings: { income: 2, offense: 60, defense: 70 } }).turns[0];
   assert.equal(turn.short, 0);
   assert.deepEqual(turn.takes.map((r) => [r.id, r.from, r.deploy]), [[3, 2, 1], [4, 1, 1]]);
+});
+
+test("turns written as orders read and write back, beside turns of takes", () => {
+  const v = "3-4,o-d1.2-a1.5.4-a2.1.1,7";
+  const { takes, orders } = readTurns(v);
+  assert.deepEqual(takes, [[3, 4], [], [7]]);
+  assert.deepEqual(orders, [null, [{ kind: "deploy", id: 1, armies: 2 }, { kind: "move", from: 1, to: 5, armies: 4 }, { kind: "move", from: 2, to: 1, armies: 1 }], null]);
+  assert.equal(writeTurns(takes, orders), v);
+  assert.deepEqual(readTurns("o").orders, [[]]);
+  assert.equal(writeTurns([[]], [[]]), "o");
+  assert.deepEqual(readTurns("o-d1.0-a1.1.3-x-a1.2.0").orders, [[]]);
+});
+
+test("orders deploy, attack and move as war.app does, and a failed attack leaves the neutral hurt", () => {
+  const map = {
+    territories: [
+      { id: 1, next: [2, 3, 4], bonuses: [] },
+      { id: 2, next: [1], bonuses: [] },
+      { id: 3, next: [1], bonuses: [] },
+      { id: 4, next: [1, 5], bonuses: [] },
+      { id: 5, next: [4], bonuses: [] },
+    ],
+    bonuses: [],
+  };
+  const settings = { income: 5, offense: 60, defense: 70 };
+  const orders = [
+    { kind: "deploy", id: 1, armies: 4 },
+    { kind: "move", from: 1, to: 2, armies: 3 },
+    { kind: "move", from: 1, to: 3, armies: 2 },
+    { kind: "move", from: 2, to: 1, armies: 1 },
+    { kind: "move", from: 1, to: 5, armies: 1 },
+    { kind: "deploy", id: 4, armies: 2 },
+  ];
+  const sim = simulate({ map, starts: [1], takes: [{ orders }, [3]], others: new Set(), defendersOf: () => 2, startArmies: 3, settings });
+  const [first, second] = sim.turns;
+  assert.deepEqual(first.orders.map((o) => o.problem ?? o.result), [undefined, "taken", "failed", "justTaken", "far", "notHeld"]);
+  assert.deepEqual([first.orders[1].survivors, first.orders[2].left, first.orders[2].back], [2, 1, 1]);
+  assert.equal(first.undeployed, 1);
+  assert.deepEqual(first.takes.map((r) => r.id), [2]);
+  assert.deepEqual(second.takes.map((r) => [r.id, r.defenders]), [[3, 1]]);
+  assert.equal(sim.armies.get(1), 3 + 4 - 3 - 2 + 1 - 2 + 0);
 });

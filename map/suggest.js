@@ -121,7 +121,7 @@ export function suggest({ map, starts, prefix = [], others, defendersOf, startAr
   for (const list of prefix) playTurn(root, list, ctx);
   const done = (play) => goal.kind === "bonus" && ctx.target.territories.every((t) => play.owned.has(t));
   if (done(root)) return { takes: prefix, reached: root.turn };
-  let beam = [{ play: root, takes: prefix.map((t) => [...t]), score: 0, key: keyOf(root) }];
+  let beam = [{ play: root, takes: prefix.map((t) => (Array.isArray(t) ? [...t] : t)), score: 0, key: keyOf(root) }];
   let plays = 0;
   while (beam[0].play.turn < goal.turns) {
     const last = beam[0].play.turn + 1 === goal.turns;

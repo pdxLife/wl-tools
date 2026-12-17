@@ -106,7 +106,9 @@ its game and starts, from the same list as the picks page. Everything is kept af
   their war.app colours as hex without `#`, joined with `-` (empty for none); `sm` their teams joined
   with `-`, left out when there are no teams; `sa` the armies on your starts; `ax` the neutrals whose
   armies differ from `na` and `wa`, as `id.armies` joined with `-`.
-- `x`: your takes in the expansion planner, turns joined with `,` and IDs with `-`; `in`, `ko`, `kd`,
+- `x`: your takes in the expansion planner, turns joined with `,` and IDs with `-`. A turn written as
+  orders starts with `o`, then its orders joined with `-`: `d` territory `.` armies for a deploy, `a`
+  from `.` to `.` armies for an attack or transfer, as in `o-d21.2-a21.39.3`. `in`, `ko`, `kd`,
   `pt`: its base income, attack and defence kill rates in percent, and territories per army, when you
   changed them.
 - `as`: the territories where you assume another player starts, joined with `-`.
@@ -129,6 +131,15 @@ deployments show on the map as green badges. Local deployments and multi-attack 
 base income, kill rates and territories per army come from the template's strategy line when the
 game matches one, else 5, 60% and 70%, and none. The same line gives the armies on starts, on neutrals and on starts nobody
 picks when the link leaves them out (`sa`, `na`, `up`), else starts have 1 and the other two 2.
+**Write turn N as orders** turns the chosen turn into war.app orders, starting from what the planner
+worked out: deploys, then attacks and transfers in order, each with its armies, which you can change
+or drop. With the Take tool, click your territory to attack from it, then a territory next to it; click
+it again to deploy 1 more there. Clicking a neutral on its own attacks it from your territory next to
+it with the most to spare. An attack with too few armies deploys what it lacks, while income lasts.
+The page plays them as war.app would, with no luck and straight rounding: deploys only on what you
+held as the turn started and up to its income, one army stays behind, armies that moved can't move
+again, and a failed attack leaves the neutral with what survived, for the turns after. Attacks on
+other players are kept but not played out. **Plan turn N by takes** goes back.
 Armies on unpicked starts, shown when the link has `pk`, sets the last: before picking, every
 territory you could pick that isn't a start counts as one nobody picks. Bonuses near you lists the bonuses you hold part of or border, with the
 armies to take the rest, cheapest per income first and those another player is in last. Clear
