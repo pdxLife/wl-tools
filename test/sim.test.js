@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attackCost, baseIncome, bonusesNear, compare, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, writeTakes } from "../map/sim.js";
+import { attackCost, baseIncome, bonusIncome, bonusesNear, compare, deducedStarts, foldBonuses, payouts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, writeTakes } from "../map/sim.js";
 
 // 1-2-3-4-5 in a row; bonus A (+2) is 1, 2, 3 and bonus B (+3) is 4, 5.
 const MAP = {
@@ -149,4 +149,56 @@ test("unpicked starts with more armies cost more to take", () => {
   assert.deepEqual([run(0).cost, run(0).deploy], [1, 0]);
   assert.deepEqual([run(2).cost, run(2).deploy], [3, 0]);
   assert.deepEqual([run(4).cost, run(4).deploy], [6, 1]);
+});
+
+const inss = () => {
+  const piece = (id, name, value, territories) => ({ id, name, value, color: null, territories, box: null });
+  return {
+    territories: [1, 2, 3, 4].map((id) => ({ id, d: "", c: [0, 0], next: [id - 1, id + 1].filter((n) => n >= 1 && n <= 4), bonuses: id < 4 ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [10] })),
+    bonuses: [
+      { id: 1, name: "Marbrand", value: 1, color: null, territories: [1, 2, 3], box: [0, 0, 10, 10] },
+      piece(2, "Marbrand Neg", -1, [1, 2, 3]),
+      piece(3, "1T A", -2, [1]),
+      piece(4, "1T B", -2, [2]),
+      piece(5, "1T C", -2, [3]),
+      piece(6, "2T AB", 5, [1, 2]),
+      piece(7, "2T AC", 5, [1, 3]),
+      piece(8, "2T BC", 5, [2, 3]),
+      piece(9, "3T ABC", -8, [1, 2, 3]),
+      { id: 10, name: "Solo", value: 2, color: null, territories: [4], box: [0, 0, 10, 10] },
+    ],
+  };
+};
+
+test("an INSS bonus's hidden pieces fold into it and pay by how many of its territories are held", () => {
+  const map = foldBonuses(inss());
+  assert.deepEqual(map.bonuses.map((b) => [b.name, b.value]), [["Marbrand", 1], ["Solo", 2]]);
+  assert.deepEqual(map.territories[0].bonuses, [1]);
+  const marbrand = map.bonuses[0];
+  assert.deepEqual([[], [1], [1, 2], [1, 2, 3]].map((own) => bonusIncome(marbrand, new Set(own))), [0, -2, 1, 1]);
+  assert.deepEqual(payouts(marbrand), [[-2, -2], [1, 1], [1, 1]]);
+  assert.equal(payouts(map.bonuses[1]), null);
+});
+
+test("income and each turn's pay changes count bonuses held in part", () => {
+  const map = foldBonuses(inss());
+  const sim = simulate({ map, starts: [4], takes: [[3], [2], [1]], others: new Set(), defendersOf: () => 1, startArmies: 20, settings: { income: 5, offense: 60, defense: 70 } });
+  assert.deepEqual(sim.turns.map((t) => t.income), [7, 5, 8]);
+  assert.equal(sim.income, 8);
+  assert.deepEqual(sim.turns.map((t) => t.changes.map((c) => [c.bonus.name, c.held, c.change, c.finished])), [[["Marbrand", 1, -2, false]], [["Marbrand", 2, 3, false]], []]);
+});
+
+test("bonuses near you count what finishing an INSS bonus adds to what it pays now", () => {
+  const map = foldBonuses(inss());
+  const near = (owned) => bonusesNear({ map, mine: new Set(owned), others: new Set(), defendersOf: () => 2 }).map((n) => [n.bonus.name, n.gain]);
+  assert.deepEqual(near([4]), [["Marbrand", 1]]);
+  assert.deepEqual(near([4, 3]), [["Marbrand", 3]]);
+  assert.deepEqual(near([4, 3, 2]), [], "finishing it from 2 of 3 adds nothing");
+});
+
+test("maps without INSS pieces are left as they are", () => {
+  const plain = inss();
+  plain.bonuses = plain.bonuses.filter((b) => b.territories.length !== 2);
+  plain.bonuses = plain.bonuses.filter((b) => b.box || b.territories.length === 1);
+  assert.equal(foldBonuses(plain), plain, "single-territory pieces only, like World of Earthsea's castles");
 });

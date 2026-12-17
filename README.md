@@ -149,6 +149,17 @@ It's exact for the sums the page uses but not exhaustive: against a search 50 to
 found the same result in 39 of 40 test cases, each in under a second. It plans against neutrals
 only, not around other players' moves.
 
+INSS maps (Aseridith Islands, Biomes of Americas and others) pay by how many of a bonus's territories
+you hold. The map builds that from unlabelled bonuses, one for each combination of territories; the
+page folds them into the labelled bonus they sit in, which pays their sum as war.app does. Its
+tooltip shows what it pays for each number held, a turn lists it as "Marbrand 2/3 +3" when its pay
+changes, and Bonuses near you counts what finishing it adds to what it pays now. Bonus values are
+the map's own: a template that overrides them isn't followed.
+
+Neighbours that don't touch are joined by a dashed line, as some maps draw them with curves the page
+doesn't keep; pointing at a territory shows its links in bold. On maps with more than 150 such
+links (Hopscotch), only the links of the territory you point at are drawn.
+
 Before picking the Take tool works too: your first picks, as many as the game's starts, count as
 your starts, and Armies on starts (`sa`) sets their armies. The Assume tool marks where you think
 another player starts, drawn dashed in the opponent's colour when there's only one, else grey. A take there

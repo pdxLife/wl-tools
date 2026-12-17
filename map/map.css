@@ -73,6 +73,8 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .terr.lit.waste { fill: url(#waste); }
 
 .link { stroke: var(--map-link); stroke-width: 1; stroke-dasharray: 3 2; fill: none; pointer-events: none; }
+.link.far.hot { stroke-width: 2.4; stroke-dasharray: none; }
+#links.busy .link.far:not(.hot) { display: none; }
 .bonus-box rect { fill: var(--map-edge); stroke: rgb(0 0 0 / 0.35); stroke-width: 0.5; }
 .colors .bonus-box rect { fill: var(--b, var(--map-edge)); }
 .bonus-box text { fill: #fff; font: 700 9px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }

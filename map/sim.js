@@ -94,6 +94,55 @@ export function finishedBonuses(map, owned) {
   return map.bonuses.filter((b) => b.territories.length && b.territories.every((t) => owned.has(t)));
 }
 
+// INSS maps pay by how many of a bonus's territories you hold, through unlabelled bonuses for its combinations of one,
+// two or more territories. Those are folded into the labelled bonus they sit in, which then pays the sum of the pieces
+// held in full, as war.app adds them up; its value is what holding all of it pays.
+export function foldBonuses(map) {
+  const labelled = map.bonuses.filter((b) => b.box).map((b) => ({ b, set: new Set(b.territories) }));
+  const groups = new Map();
+  for (const b of map.bonuses) {
+    if (b.box || !b.territories.length) continue;
+    const home = labelled.filter((r) => b.territories.every((t) => r.set.has(t))).sort((x, y) => x.set.size - y.set.size)[0];
+    if (home) groups.set(home.b.id, [...(groups.get(home.b.id) ?? []), b]);
+  }
+  const folded = new Map([...groups].filter(([, ps]) => new Set(ps.map((p) => p.territories.length)).size > 1));
+  if (!folded.size) return map;
+  const gone = new Set([...folded.values()].flat().map((p) => p.id));
+  const bonuses = map.bonuses
+    .filter((b) => !gone.has(b.id))
+    .map((b) => {
+      if (!folded.has(b.id)) return b;
+      const pieces = [b, ...folded.get(b.id)].map((p) => ({ territories: p.territories, value: p.value }));
+      return { ...b, value: pieces.reduce((sum, p) => sum + p.value, 0), pieces };
+    });
+  const territories = map.territories.map((t) => ({ ...t, bonuses: t.bonuses.filter((id) => !gone.has(id)) }));
+  return { ...map, bonuses, territories };
+}
+
+export function bonusIncome(b, owned) {
+  if (!b.pieces) return b.territories.length && b.territories.every((t) => owned.has(t)) ? b.value : 0;
+  return b.pieces.reduce((sum, p) => sum + (p.territories.every((t) => owned.has(t)) ? p.value : 0), 0);
+}
+
+function bonusesIncome(map, owned) {
+  return map.bonuses.reduce((sum, b) => sum + bonusIncome(b, owned), 0);
+}
+
+// What a folded bonus pays for each number of its territories held, as [lowest, highest] over which ones they are.
+export function payouts(b) {
+  const n = b.territories.length;
+  if (!b.pieces || n > 12) return null;
+  const out = Array.from({ length: n }, () => [Infinity, -Infinity]);
+  for (let mask = 1; mask < 1 << n; mask++) {
+    const owned = new Set(b.territories.filter((_, i) => mask & (1 << i)));
+    const v = bonusIncome(b, owned);
+    const row = out[owned.size - 1];
+    row[0] = Math.min(row[0], v);
+    row[1] = Math.max(row[1], v);
+  }
+  return out;
+}
+
 export function context({ map, others, defendersOf, settings = SIM_DEFAULTS, track = true }) {
   return { map, others, defendersOf, settings, track, byId: new Map(map.territories.map((t) => [t.id, t])) };
 }
@@ -112,7 +161,7 @@ export function clonePlay(p) {
 }
 
 export function incomeOf(ctx, owned) {
-  return ctx.settings.income + finishedBonuses(ctx.map, owned).reduce((sum, b) => sum + b.value, 0);
+  return ctx.settings.income + bonusesIncome(ctx.map, owned);
 }
 
 // Each take attacks from the bordering territory, held as the turn started, with the most armies to spare (one stays
@@ -125,7 +174,7 @@ export function playTurn(play, list, ctx) {
   const turn = ++play.turn;
   const before = new Set(owned);
   const holding = finishedBonuses(map, before);
-  const income = settings.income + holding.reduce((sum, b) => sum + b.value, 0);
+  const income = settings.income + bonusesIncome(map, before);
   const pool = { left: Math.max(0, income), held: before, deploys: ctx.track ? new Map() : null };
   pools.push(pool);
   let short = 0;
@@ -163,7 +212,20 @@ export function playTurn(play, list, ctx) {
   const done = new Set(holding.map((b) => b.id));
   const finished = finishedBonuses(map, owned).filter((b) => !done.has(b.id));
   const spent = rows.reduce((sum, r) => sum + r.cost, 0);
-  return { turn, income, spent, short, takes: rows, finished, pool };
+  const changes = ctx.track ? payChanges(map, before, owned) : null;
+  return { turn, income, spent, short, takes: rows, finished, changes, pool };
+}
+
+// The bonuses whose pay changed between two sets of territories: finished ones, and folded ones held in part.
+function payChanges(map, before, after) {
+  const out = [];
+  for (const b of map.bonuses) {
+    const change = bonusIncome(b, after) - bonusIncome(b, before);
+    if (!change) continue;
+    const held = b.territories.filter((t) => after.has(t)).length;
+    out.push({ bonus: b, change, held, finished: held === b.territories.length });
+  }
+  return out;
 }
 
 export function simulate({ map, starts, takes, others, defendersOf, startArmies, settings = SIM_DEFAULTS }) {
@@ -222,12 +284,14 @@ export function bonusesNear({ map, mine, others, defendersOf, settings = SIM_DEF
   const byId = new Map(map.territories.map((t) => [t.id, t]));
   const near = (id) => mine.has(id) || byId.get(id)?.next.some((n) => mine.has(n));
   return map.bonuses
-    .filter((b) => b.value > 0 && b.territories.some(near) && !b.territories.every((t) => mine.has(t)))
-    .map((b) => {
+    .filter((b) => b.territories.some(near) && !b.territories.every((t) => mine.has(t)))
+    .map((b) => ({ b, gain: b.value - (b.pieces ? bonusIncome(b, mine) : 0) }))
+    .filter(({ gain }) => gain > 0)
+    .map(({ b, gain }) => {
       const left = b.territories.filter((t) => !mine.has(t));
       const blocked = left.filter((t) => others.has(t));
       const armies = left.filter((t) => !others.has(t)).reduce((sum, t) => sum + (attackCost(defendersOf(t), settings)?.cost ?? 0), 0);
-      return { bonus: b, left: left.length, armies, blocked: blocked.length, perIncome: armies / b.value };
+      return { bonus: b, gain, left: left.length, armies, blocked: blocked.length, perIncome: armies / gain };
     })
     .sort((a, c) => (a.blocked > 0) - (c.blocked > 0) || a.perIncome - c.perIncome || a.bonus.name.localeCompare(c.bonus.name));
 }
