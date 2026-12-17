@@ -597,7 +597,10 @@ function renderPlayers() {
     li.style.setProperty("--p", playerColor(i));
     li.innerHTML = `<span class="sw"></span><span class="name"></span><span class="val"></span>`;
     li.querySelector(".name").textContent = `${p.name} (${ROLE[playerRole(state.players, i)]})`;
-    li.querySelector(".val").textContent = p.starts.length ? `${p.starts.length} starts` : deduced && hidden === 1 ? `hidden, ${deduced} worked out` : "hidden";
+    const theirs = i > 0 && (state.players.length === 2 || (!p.starts.length && hidden === 1)) ? deduced : 0;
+    const total = p.starts.length + theirs;
+    li.querySelector(".val").textContent = !p.starts.length ? (theirs ? `hidden, ${theirs} worked out` : "hidden")
+      : `${total} ${total === 1 ? "start" : "starts"}${theirs ? ` (${theirs} worked out)` : ""}`;
     list.appendChild(li);
   });
   $("playersNote").hidden = !hidden;
