@@ -3,7 +3,7 @@ import { TEMPLATES } from "../picks/templates.js";
 import { MAPS } from "./maps/index.js";
 import { renderStrategy, strategyFor } from "../strategy-card.js";
 import { KEEP_DAYS, KEY, dropPlan, getPlan, mergeWithSaved, newPlanKey, planId, putPlan, readPlans } from "./plans.js";
-import { MAX_TURNS, SIM_DEFAULTS, baseIncome, bonusesNear, compare, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "./sim.js";
+import { MAX_TURNS, SIM_DEFAULTS, baseIncome, bonusesNear, compare, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, writeTakes } from "./sim.js";
 
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -53,6 +53,7 @@ const state = {
   link: {},
   players: null,
   startArmies: null,
+  unpicked: null,
   armies: new Map(),
   takes: [],
   oppTakes: [],
@@ -154,6 +155,8 @@ function readHash() {
   state.players = readPlayers(h);
   const sa = Number(h.get("sa"));
   state.startArmies = h.has("sa") && Number.isInteger(sa) && sa >= 1 ? sa : null;
+  const up = Number(h.get("up"));
+  state.unpicked = h.has("up") && Number.isInteger(up) && up >= 0 && up <= 1000 ? up : null;
   state.armies = readArmies(h.get("ax"));
   state.takes = readTakes(h.get("x"));
   state.oppTakes = readTakes(h.get("ox"));
@@ -176,6 +179,7 @@ function writeHash() {
   h.set("s", state.starts);
   if (state.neutral !== null) h.set("na", state.neutral);
   if (state.wasteArmies !== null) h.set("wa", state.wasteArmies);
+  if (state.unpicked !== null) h.set("up", state.unpicked);
   if (state.picks.length) h.set("p", state.picks.join("-"));
   if (state.waste.size) h.set("w", [...state.waste].sort((a, b) => a - b).join("-"));
   if (state.pickable) h.set("pk", [...state.pickable].sort((a, b) => a - b).join("-"));
@@ -253,10 +257,35 @@ function otherColor() {
   return rivals.length === 1 ? playerColor(rivals[0]) : OTHERS;
 }
 
-function defendersOf(id) {
+let templateCache = { key: null, armies: null };
+
+function templateDefaults() {
+  const key = `${state.mapId}|${state.game}|${state.starts}|${chosen?.id ?? ""}`;
+  if (templateCache.key !== key) templateCache = { key, armies: templateArmies(strategyFor(fittingTemplates().map((t) => t.id))?.glance) };
+  return templateCache.armies;
+}
+
+function neutralArmies() {
+  return state.neutral ?? templateDefaults().neutral;
+}
+
+function unpickedArmies() {
+  return state.unpicked ?? templateDefaults().unpicked ?? neutralArmies();
+}
+
+function startArmies() {
+  return state.startArmies ?? templateDefaults().starts;
+}
+
+function shownArmies(id) {
   if (state.armies.has(id)) return state.armies.get(id);
-  if (state.waste.has(id) && state.wasteArmies !== null) return state.wasteArmies;
-  return state.neutral ?? 2;
+  if (state.waste.has(id)) return state.wasteArmies;
+  if (state.pickable?.has(id)) return unpickedArmies();
+  return neutralArmies();
+}
+
+function defendersOf(id) {
+  return shownArmies(id) ?? neutralArmies() ?? 2;
 }
 
 function opponents() {
@@ -314,7 +343,7 @@ function simSettings() {
 function runSim(side = state.side) {
   const { starts, takes, others } = plan(side);
   if (!starts.length) return null;
-  return simulate({ map: MAP, starts, takes, others, defendersOf, startArmies: state.startArmies ?? 1, settings: simSettings() });
+  return simulate({ map: MAP, starts, takes, others, defendersOf, startArmies: startArmies() ?? 1, settings: simSettings() });
 }
 
 function maxPicks() {
@@ -447,17 +476,16 @@ function render() {
     if ((!after && picked.has(t.id)) || taken.has(t.id)) continue;
     const [x, y] = t.c;
     if (owners.has(t.id) || others.has(t.id)) {
-      if (state.startArmies !== null) el("text", { x, y, class: "army own" }, armies).textContent = state.startArmies;
+      if (startArmies() !== null) el("text", { x, y, class: "army own" }, armies).textContent = startArmies();
       continue;
     }
     if (pickable?.has(t.id)) {
       el("circle", { cx: x, cy: y, r: 3.6, class: "open-dot" }, armies);
       continue;
     }
-    const waste = state.waste.has(t.id);
-    const n = state.armies.has(t.id) ? state.armies.get(t.id) : waste ? state.wasteArmies : state.neutral;
+    const n = shownArmies(t.id);
     if (n === null) continue;
-    el("text", { x, y, class: waste ? "army waste" : "army" }, armies).textContent = n;
+    el("text", { x, y, class: state.waste.has(t.id) ? "army waste" : "army" }, armies).textContent = n;
   }
 
   const arrows = $("arrows");
@@ -662,7 +690,9 @@ function renderExpansion(sim) {
   for (const [id, k] of [["simIncome", "income"], ["simOffense", "offense"], ["simDefense", "defense"]]) {
     if (document.activeElement !== $(id)) $(id).value = settings[k];
   }
-  if (document.activeElement !== $("simStarts")) $("simStarts").value = state.startArmies ?? 1;
+  if (document.activeElement !== $("simStarts")) $("simStarts").value = startArmies() ?? 1;
+  $("simUnpickedLabel").hidden = !state.pickable;
+  if (document.activeElement !== $("simUnpicked")) $("simUnpicked").value = unpickedArmies() ?? 2;
   const note = startsNote();
   $("simBefore").hidden = !note;
   $("simBefore").textContent = note;
@@ -829,7 +859,7 @@ function runSuggest() {
     id: job,
     map: { territories: MAP.territories.map(({ id, next }) => ({ id, next })), bonuses: MAP.bonuses.map(({ id, name, value, territories }) => ({ id, name, value, territories })) },
     starts, prefix, others: [...others], defenders: MAP.territories.map((t) => [t.id, defendersOf(t.id)]),
-    startArmies: state.startArmies ?? 1, settings: simSettings(), goal,
+    startArmies: startArmies() ?? 1, settings: simSettings(), goal,
   });
   render();
 }
@@ -1043,11 +1073,13 @@ function territoryTip(id) {
   const bonus = bonusLabel(t);
   if (bonus) lines.push(`<span class="muted">${esc(bonus)}</span>`);
   const waste = state.waste.has(id);
-  const armies = state.armies.has(id) ? state.armies.get(id) : waste ? state.wasteArmies : state.neutral;
+  const armies = shownArmies(id);
+  const unpicked = armies !== null ? `${armies} armies if nobody picks it` : "";
   const owned = territoryOwnerLine(id);
   if (owned) lines.push(owned);
-  else if (state.pickable?.has(id) && !state.players) lines.push(`<span class="muted">You can pick it</span>`);
+  else if (state.pickable?.has(id) && !state.players) lines.push(`<span class="muted">You can pick it${unpicked ? `; ${unpicked}` : ""}</span>`);
   else if (waste) lines.push(`<span class="muted">Wasteland${armies !== null ? `, ${armies} armies` : ""}</span>`);
+  else if (state.pickable?.has(id) && armies !== null) lines.push(`<span class="muted">A start: ${armies} armies if nobody picked it</span>`);
   else if (armies !== null) lines.push(`<span class="muted">${armies} neutral armies</span>`);
   const at = state.picks.indexOf(id);
   if (at >= 0) lines.push(`<span class="muted">Your pick ${at + 1}</span>`);
@@ -1057,7 +1089,7 @@ function territoryTip(id) {
 
 function territoryOwnerLine(id) {
   const owner = ownerOf().get(id);
-  if (owner !== undefined) return `<span class="muted">${esc(state.players[owner].name)}'s start${state.startArmies !== null ? `, ${state.startArmies} armies` : ""}</span>`;
+  if (owner !== undefined) return `<span class="muted">${esc(state.players[owner].name)}'s start${startArmies() !== null ? `, ${startArmies()} armies` : ""}</span>`;
   const other = otherStarts().get(id);
   if (other === "deduced") return `<span class="muted">Another player's start, worked out from your picks</span>`;
   if (other === "assumed") return `<span class="muted">You assume another player starts here</span>`;
@@ -1345,6 +1377,12 @@ function setupEvents() {
     state.startArmies = Number.isFinite(n) ? Math.min(Math.max(n, 1), 1000) : null;
     if (state.startArmies === null) delete state.link.sa;
     else state.link.sa = String(state.startArmies);
+    render();
+  });
+  $("simUnpicked").addEventListener("change", () => {
+    const v = $("simUnpicked").value.trim();
+    const n = Math.round(Number(v));
+    state.unpicked = v !== "" && Number.isFinite(n) ? Math.min(Math.max(n, 0), 1000) : null;
     render();
   });
   for (const [id, k, lo, hi] of [["simIncome", "income", -1000, 1000], ["simOffense", "offense", 1, 100], ["simDefense", "defense", 0, 100]]) {

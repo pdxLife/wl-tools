@@ -3,7 +3,7 @@ export const KEEP_DAYS = 7;
 export const MAX_PLANS = 50;
 const KEEP_MS = KEEP_DAYS * 864e5;
 
-const GAME_FACTS = ["m", "g", "s", "pk", "w", "na", "wa", "st", "sn", "sc", "sm", "sa", "ax"];
+const GAME_FACTS = ["m", "g", "s", "pk", "w", "na", "wa", "up", "st", "sn", "sc", "sm", "sa", "ax"];
 const PLAYER_MARKS = ["a", "t", "c", "x", "ox", "op", "as", "in", "ko", "kd"];
 
 export function planId(params) {

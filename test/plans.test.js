@@ -89,6 +89,11 @@ test("facts the link leaves out come from the plan", () => {
   assert.equal(out.get("w"), "9");
 });
 
+test("the armies on unpicked starts are a game fact the plan keeps when the link leaves them out", () => {
+  assert.equal(mergeWithSaved(new URLSearchParams("m=7224&gid=1&na=2"), new URLSearchParams("m=7224&gid=1&up=4")).get("up"), "4");
+  assert.equal(mergeWithSaved(new URLSearchParams("m=7224&gid=1&up=0"), new URLSearchParams("m=7224&gid=1&up=4")).get("up"), "0");
+});
+
 test("a game link's starts are game facts, and both plans' takes and the expansion settings are kept", () => {
   const link = new URLSearchParams("m=7224&gid=1&st=3-21,9&sn=KKND|ake&sc=943e3e-ff00b1&sa=2&ax=5.4");
   const saved = new URLSearchParams("m=7224&gid=1&st=3,9&sn=old|old&sa=5&x=4-5,6&ox=10,11-12&op=3&as=7-8&in=3&ko=75&kd=60");

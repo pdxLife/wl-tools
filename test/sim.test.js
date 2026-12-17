@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attackCost, baseIncome, bonusesNear, compare, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, writeTakes } from "../map/sim.js";
+import { attackCost, baseIncome, bonusesNear, compare, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, writeTakes } from "../map/sim.js";
 
 // 1-2-3-4-5 in a row; bonus A (+2) is 1, 2, 3 and bonus B (+3) is 4, 5.
 const MAP = {
@@ -134,4 +134,19 @@ test("reads the base income from a template's strategy line", () => {
   assert.equal(baseIncome("4x4 · base -2"), -2);
   assert.equal(baseIncome("4x4 · no base"), null);
   assert.equal(baseIncome(undefined), null);
+});
+
+test("reads the armies on starts, neutrals and unpicked starts from a template's strategy line", () => {
+  assert.deepEqual(templateArmies("3x6 · neutrals 3/2 · wastelands 35 of 2 · base +5 · 0% WR · cyclic"), { starts: 6, neutral: 3, unpicked: 2 });
+  assert.deepEqual(templateArmies("3x4 · neutrals 2/0 · wastelands 7 of 4 · base +5"), { starts: 4, neutral: 2, unpicked: 0 });
+  assert.deepEqual(templateArmies("base +5 · cyclic"), { starts: null, neutral: null, unpicked: null });
+  assert.deepEqual(templateArmies(undefined), { starts: null, neutral: null, unpicked: null });
+});
+
+test("unpicked starts with more armies cost more to take", () => {
+  const map = { territories: [1, 2, 3].map((id) => ({ id, next: [1, 2, 3].filter((n) => Math.abs(n - id) === 1), bonuses: [] })), bonuses: [] };
+  const run = (unpicked) => simulate({ map, starts: [1], takes: [[2]], others: new Set(), defendersOf: (id) => (id === 2 ? unpicked : 2), startArmies: 6 }).turns[0].takes[0];
+  assert.deepEqual([run(0).cost, run(0).deploy], [1, 0]);
+  assert.deepEqual([run(2).cost, run(2).deploy], [3, 0]);
+  assert.deepEqual([run(4).cost, run(4).deploy], [6, 1]);
 });

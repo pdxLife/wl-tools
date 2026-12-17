@@ -179,7 +179,7 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .legend.players .sw { background: var(--p); }
 .legend.near li.blocked { opacity: 0.6; }
 .sim-settings { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 13px; }
-.sim-settings label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
+.sim-settings label:not([hidden]) { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
 .sim-settings input { width: 84px; }
 .chips.turns { margin-bottom: 8px; }
 .turn-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
