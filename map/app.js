@@ -2,8 +2,9 @@ import { GAMES } from "../picks/picks.js";
 import { TEMPLATES } from "../picks/templates.js";
 import { MAPS } from "./maps/index.js";
 import { renderStrategy, strategyFor } from "../strategy-card.js";
+import { farLinks } from "./links.js";
 import { KEEP_DAYS, KEY, dropPlan, getPlan, mergeWithSaved, newPlanKey, planId, putPlan, readPlans } from "./plans.js";
-import { MAX_TURNS, SIM_DEFAULTS, baseIncome, bonusesNear, compare, deducedStarts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, writeTakes } from "./sim.js";
+import { MAX_TURNS, SIM_DEFAULTS, baseIncome, bonusesNear, compare, deducedStarts, foldBonuses, payouts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, writeTakes } from "./sim.js";
 
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -20,6 +21,7 @@ const HINTS = {
 };
 const OTHERS = "#64748b";
 const GAME_LINK = ["st", "sn", "sc", "sm", "sa", "ax"];
+const BUSY_LINKS = 150;
 const PALETTE = ["#4f46e5", "#dc2626", "#16a34a", "#d97706", "#0891b2", "#c026d3", "#65a30d", "#e11d48"];
 
 const store = (() => {
@@ -365,7 +367,11 @@ function colorOf(t) {
 }
 
 function bonusLabel(t) {
-  return t.bonuses.map((b) => bonusById.get(b)).filter(Boolean).map((b) => `${b.name} +${b.value}`).join(", ");
+  return t.bonuses.map((b) => bonusById.get(b)).filter(Boolean).map((b) => `${b.name} ${signed(b.value)}`).join(", ");
+}
+
+function hotLinks(id, on) {
+  for (const line of $("links").querySelectorAll(`.far[data-a="${id}"], .far[data-b="${id}"]`)) line.classList.toggle("hot", on);
 }
 
 function buildMap() {
@@ -383,6 +389,9 @@ function buildMap() {
   const links = $("links");
   links.textContent = "";
   for (const [x1, y1, x2, y2] of MAP.lines) el("line", { x1, y1, x2, y2, class: "link" }, links);
+  const far = farLinks(MAP);
+  links.classList.toggle("busy", far.length > BUSY_LINKS);
+  for (const { a, b, ends: [x1, y1, x2, y2] } of far) el("line", { x1, y1, x2, y2, class: "link far", "data-a": a, "data-b": b }, links);
   const boxes = $("boxes");
   boxes.textContent = "";
   for (const b of MAP.bonuses) {
@@ -745,10 +754,10 @@ function renderExpansion(sim) {
       deploy.textContent = `Deploy ${parts.join(", ")}.`;
       li.appendChild(deploy);
     }
-    if (t.finished.length) {
+    if (t.changes.length) {
       const done = document.createElement("p");
-      const net = t.finished.reduce((sum, b) => sum + b.value, 0);
-      const names = t.finished.map((b) => `${b.name} ${signed(b.value)}`);
+      const net = t.changes.reduce((sum, c) => sum + c.change, 0);
+      const names = t.changes.map((c) => `${c.bonus.name}${c.bonus.pieces && !c.finished ? ` ${c.held}/${c.bonus.territories.length}` : ""} ${signed(c.change)}`);
       done.className = net < 0 ? "small finished lower" : "small finished";
       done.textContent = `${signed(net)} income from turn ${t.turn + 1}: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`;
       done.title = names.join("\n");
@@ -773,7 +782,7 @@ function renderExpansion(sim) {
     if (n.bonus.color) li.style.setProperty("--b", n.bonus.color);
     li.innerHTML = `<span class="sw"></span><span></span><span class="val"></span>`;
     li.children[1].textContent = `${n.bonus.name}: ${n.left} to take, ${n.armies} armies${n.blocked ? ` · ${n.blocked} held by others` : ""}`;
-    li.children[2].textContent = `+${n.bonus.value}`;
+    li.children[2].textContent = signed(n.gain);
     li.classList.toggle("blocked", n.blocked > 0);
     nearList.appendChild(li);
   }
@@ -857,7 +866,7 @@ function runSuggest() {
   sg.note = "";
   sg.worker.postMessage({
     id: job,
-    map: { territories: MAP.territories.map(({ id, next }) => ({ id, next })), bonuses: MAP.bonuses.map(({ id, name, value, territories }) => ({ id, name, value, territories })) },
+    map: { territories: MAP.territories.map(({ id, next }) => ({ id, next })), bonuses: MAP.bonuses.map(({ id, name, value, territories, pieces }) => ({ id, name, value, territories, pieces })) },
     starts, prefix, others: [...others], defenders: MAP.territories.map((t) => [t.id, defendersOf(t.id)]),
     startArmies: startArmies() ?? 1, settings: simSettings(), goal,
   });
@@ -1125,7 +1134,9 @@ function clearPinnedBonus() {
 
 function boxTip(b) {
   const action = pinnedBonus === b.id ? "Click again to clear the highlight" : "Click to keep it highlighted";
-  return `<b>${esc(b.name)}</b><span class="muted">+${b.value}, ${b.territories.length} territories</span><span class="muted">${action}</span>`;
+  const pays = payouts(b);
+  const scale = pays && `Pays by territories held: ${pays.map(([lo, hi], i) => `${i + 1} ${lo === hi ? signed(lo) : `${signed(lo)} to ${signed(hi)}`}`).join(", ")}`;
+  return `<b>${esc(b.name)}</b><span class="muted">${signed(b.value)}, ${b.territories.length} territories</span>${scale ? `<span class="muted">${esc(scale)}</span>` : ""}<span class="muted">${action}</span>`;
 }
 
 function setupEvents() {
@@ -1180,9 +1191,13 @@ function setupEvents() {
   svg.addEventListener("pointerover", (e) => {
     const box = e.target.closest(".bonus-box");
     if (box) highlightBonus(Number(box.dataset.bonus));
+    const terr = e.target.closest(".terr");
+    if (terr) hotLinks(terr.dataset.id, true);
   });
   svg.addEventListener("pointerout", (e) => {
     if (e.target.closest(".bonus-box")) highlightBonus(null);
+    const terr = e.target.closest(".terr");
+    if (terr) hotLinks(terr.dataset.id, false);
   });
   svg.addEventListener("pointerleave", () => ($("tip").hidden = true));
 
@@ -1697,7 +1712,7 @@ function setTool(tool) {
 
 async function loadMap() {
   try {
-    ({ MAP } = await import(`./maps/${state.mapId}.js`));
+    MAP = foldBonuses((await import(`./maps/${state.mapId}.js`)).MAP);
   } catch {
     $("hint").textContent = `Map ${state.mapId} isn't on this page yet.`;
     throw new Error(`no map ${state.mapId}`);
