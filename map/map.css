@@ -178,7 +178,12 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .turn-list .deploy { margin: 4px 0 0; }
 .pick-list li.got .no { background: var(--accent); color: var(--accent-fg); }
 .legend.players li { cursor: default; }
-.legend.players .sw { background: var(--p); }
+.legend.players input.sw { width: 16px; height: 16px; min-height: 0; padding: 0; border: 1px solid var(--line-2); border-radius: 4px; background: none; cursor: pointer; }
+.legend.players input.sw::-webkit-color-swatch-wrapper { padding: 0; }
+.legend.players input.sw::-webkit-color-swatch { border: 0; border-radius: 3px; }
+.legend.players input.sw::-moz-color-swatch { border: 0; border-radius: 3px; }
+.sw-reset { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 13px; }
+.sw-reset:hover { color: var(--fg); }
 .legend.near li.blocked { opacity: 0.6; }
 .sim-settings { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 13px; }
 .sim-settings label:not([hidden]) { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }

@@ -112,10 +112,12 @@ its game and starts, from the same list as the picks page. Everything is kept af
   `pt`: its base income, attack and defence kill rates in percent, and territories per army, when you
   changed them.
 - `as`: the territories where you assume another player starts, joined with `-`.
+- `pc`: player colours you chose, written like `sc`, empty for a player left in their war.app colour.
 - `ox`: the opponent's takes, written like `x`; `op`: which opponent they belong to, as the player's
   place in `st` (counting from 0, you first), left out for the first opponent.
 
-With `st` the map shows everyone's starts in their colours, the Starts card lists the players, and
+With `st` the map shows everyone's starts in their colours, the Starts card lists the players (click
+a player's swatch to change their colour when two look alike, and ↺ to go back), and
 the Take tool and the Expansion card plan your expansion: pick a turn and click the neutrals you'd
 take on it. Each turn shows its income (the base income plus the bonuses you hold as it starts; with
 an army per few territories, as on French Brawl, the base income is a floor: at one per 2, 10

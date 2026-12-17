@@ -60,6 +60,7 @@ const state = {
   editing: null,
   link: {},
   players: null,
+  playerColors: [],
   startArmies: null,
   unpicked: null,
   armies: new Map(),
@@ -84,7 +85,7 @@ const undoStack = [];
 const redoStack = [];
 
 function snap() {
-  return JSON.stringify([state.picks, [...state.waste], [...state.notes], state.arrows, state.takes, [...state.assumed], state.oppTakes, state.opp, state.orders, state.oppOrders]);
+  return JSON.stringify([state.picks, [...state.waste], [...state.notes], state.arrows, state.takes, [...state.assumed], state.oppTakes, state.opp, state.orders, state.oppOrders, state.playerColors]);
 }
 
 function record(before) {
@@ -109,7 +110,8 @@ function redo() {
 }
 
 function restore(saved) {
-  const [picks, waste, notes, arrows, takes, assumed, oppTakes, opp, orders, oppOrders] = JSON.parse(saved);
+  const [picks, waste, notes, arrows, takes, assumed, oppTakes, opp, orders, oppOrders, playerColors] = JSON.parse(saved);
+  state.playerColors = playerColors;
   state.picks = picks;
   state.takes = takes;
   state.oppTakes = oppTakes;
@@ -165,6 +167,7 @@ function readHash() {
   state.wasteArmies = h.has("wa") && Number.isInteger(wa) && wa >= 0 ? wa : null;
   state.link = Object.fromEntries(GAME_LINK.filter((k) => h.has(k)).map((k) => [k, h.get(k)]));
   state.players = readPlayers(h);
+  state.playerColors = (h.get("pc") || "").split("-").slice(0, 40).map((c) => (/^[0-9a-f]{6}$/i.test(c) ? `#${c.toLowerCase()}` : null));
   const sa = Number(h.get("sa"));
   state.startArmies = h.has("sa") && Number.isInteger(sa) && sa >= 1 ? sa : null;
   const up = Number(h.get("up"));
@@ -205,6 +208,7 @@ function writeHash() {
   if (oppTakes) h.set("ox", oppTakes);
   if (state.opp !== null) h.set("op", state.opp);
   if (state.assumed.size) h.set("as", [...state.assumed].sort((a, b) => a - b).join("-"));
+  if (state.playerColors.some(Boolean)) h.set("pc", state.playerColors.map((c) => c?.slice(1) ?? "").join("-").replace(/-+$/, ""));
   for (const [, k, field] of SIM_FIELDS) if (state.sim[k] !== null) h.set(field, state.sim[k]);
   history.replaceState(null, "", "#" + h.toString());
 }
@@ -232,7 +236,7 @@ function ownerOf() {
 }
 
 function playerColor(i) {
-  return state.players[i].color || PALETTE[i % PALETTE.length];
+  return state.playerColors[i] || state.players[i].color || PALETTE[i % PALETTE.length];
 }
 
 function myColor() {
@@ -685,7 +689,10 @@ function renderPlayers() {
   state.players.forEach((p, i) => {
     const li = document.createElement("li");
     li.style.setProperty("--p", playerColor(i));
-    li.innerHTML = `<span class="sw"></span><span class="name"></span><span class="val"></span>`;
+    li.dataset.player = i;
+    li.innerHTML = `<input type="color" class="sw" aria-label="Colour" title="Change ${esc(p.name)}'s colour"><span class="name"></span><span class="val"></span><button type="button" class="sw-reset" title="Back to the war.app colour" aria-label="Back to the war.app colour">↺</button>`;
+    li.querySelector(".sw").value = playerColor(i);
+    li.querySelector(".sw-reset").hidden = !state.playerColors[i];
     li.querySelector(".name").textContent = `${p.name} (${ROLE[playerRole(state.players, i)]})`;
     const theirs = i > 0 && (state.players.length === 2 || (!p.starts.length && hidden === 1)) ? deduced : 0;
     const total = p.starts.length + theirs;
@@ -699,6 +706,16 @@ function renderPlayers() {
   if (assumed) parts.push(`${assumed} you assume, drawn dashed`);
   $("othersNote").hidden = !parts.length;
   $("othersNote").textContent = parts.length ? `Other players' starts: ${parts.join(", ")}.` : "";
+}
+
+function setPlayerColor(i, color) {
+  const before = snap();
+  const colors = [...state.playerColors];
+  colors[i] = color && color !== (state.players[i].color || PALETTE[i % PALETTE.length]) ? color : null;
+  while (colors.length && !colors[colors.length - 1]) colors.pop();
+  state.playerColors = colors;
+  record(before);
+  render();
 }
 
 function renderSides() {
@@ -1577,6 +1594,15 @@ function setupEvents() {
       render();
     });
   }
+  $("playerList").addEventListener("change", (e) => {
+    const li = e.target.closest("li[data-player]");
+    if (!li || !e.target.matches(".sw")) return;
+    setPlayerColor(Number(li.dataset.player), e.target.value.toLowerCase());
+  });
+  $("playerList").addEventListener("click", (e) => {
+    const li = e.target.closest(".sw-reset")?.closest("li[data-player]");
+    if (li) setPlayerColor(Number(li.dataset.player), null);
+  });
   $("turnOrders").addEventListener("click", () => {
     const i = state.turn - 1;
     const takes = sideTakes(), orders = sideOrders();
