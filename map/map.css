@@ -209,3 +209,11 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 #compareCard h3 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .compare-list { margin: 0; padding-left: 18px; font-size: 13px; }
 .compare-list li { padding: 2px 0; }
+.suggest { margin: 0 0 12px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.suggest h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.suggest-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+.suggest-row label:not([hidden]) { display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
+.suggest-row select { max-width: 200px; }
+.suggest-row input { width: 64px; }
+#sgNote { margin: 6px 0 0; font-weight: 600; }
+#sgNote.miss { color: var(--danger); }

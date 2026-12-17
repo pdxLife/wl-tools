@@ -103,6 +103,21 @@
           <label>Armies on starts <input type="number" id="simStarts" min="1" max="1000" step="1"></label>
         </div>
         <p class="small muted" id="simBefore" hidden></p>
+        <div class="suggest">
+          <h3>Suggest expansion</h3>
+          <div class="suggest-row">
+            <label>Goal <select id="sgGoal">
+              <option value="income">Most income</option>
+              <option value="armies">Most armies</option>
+              <option value="bonus">Finish a bonus soonest</option>
+            </select></label>
+            <label id="sgBonusLabel" hidden>Bonus <select id="sgBonus"></select></label>
+            <label>By turn <input type="number" id="sgTurns" min="1" max="10" step="1" value="5"></label>
+          </div>
+          <button type="button" class="btn" id="suggest">Suggest from turn 1</button>
+          <p class="small" id="sgNote" role="status" hidden></p>
+          <p class="small muted">Tries take orders against neutrals, with the same sums as the turns below, and fills the turns with the best plan it finds, keeping those before the chosen turn. It doesn't plan around other players' moves. Undo puts your plan back.</p>
+        </div>
         <div class="chips turns" id="turns" role="group" aria-label="Turn to take on"></div>
         <ol class="turn-list" id="turnList"></ol>
         <p class="empty" id="turnEmpty">Choose a turn, then click the neutral territories you'd take on it.</p>

@@ -82,70 +82,92 @@ export function attackCost(defenders, s = SIM_DEFAULTS) {
   return cost === null ? null : { cost, survivors: cost - roundHalfUp(defenders * k.defense) };
 }
 
-function finishedBonuses(map, owned) {
+export function finishedBonuses(map, owned) {
   return map.bonuses.filter((b) => b.territories.length && b.territories.every((t) => owned.has(t)));
 }
 
-// Turn by turn from your starts. Each take attacks from the bordering territory, held as the turn started, with the
-// most armies to spare (one stays behind); what it lacks is deployed there. Income a turn doesn't need stays
-// unplaced until a later take can use it: it can go on any territory held as that turn started.
-export function simulate({ map, starts, takes, others, defendersOf, startArmies, settings = SIM_DEFAULTS }) {
-  const byId = new Map(map.territories.map((t) => [t.id, t]));
-  const owned = new Set(starts);
-  const armies = new Map(starts.map((id) => [id, startArmies]));
+export function context({ map, others, defendersOf, settings = SIM_DEFAULTS, track = true }) {
+  return { map, others, defendersOf, settings, track, byId: new Map(map.territories.map((t) => [t.id, t])) };
+}
+
+export function newPlay(starts, startArmies) {
+  return { owned: new Set(starts), armies: new Map(starts.map((id) => [id, startArmies])), pools: [], turn: 0 };
+}
+
+export function clonePlay(p) {
+  return {
+    owned: new Set(p.owned),
+    armies: new Map(p.armies),
+    pools: p.pools.map((q) => ({ left: q.left, held: q.held, deploys: q.deploys && new Map([...q.deploys].map(([k, v]) => [k, { ...v }])) })),
+    turn: p.turn,
+  };
+}
+
+export function incomeOf(ctx, owned) {
+  return ctx.settings.income + finishedBonuses(ctx.map, owned).reduce((sum, b) => sum + b.value, 0);
+}
+
+// Each take attacks from the bordering territory, held as the turn started, with the most armies to spare (one stays
+// behind); what it lacks is deployed there. Income a turn doesn't need stays unplaced until a later take can use it:
+// it can go on any territory held as that turn started.
+export function playTurn(play, list, ctx) {
+  const { byId, map, others, defendersOf, settings } = ctx;
+  const { owned, armies, pools } = play;
   const spare = (id) => armies.get(id) - 1;
-  const pools = [];
-  const turns = [];
-  takes.forEach((list, i) => {
-    const turn = i + 1;
-    const before = new Set(owned);
-    const holding = finishedBonuses(map, before);
-    const income = settings.income + holding.reduce((sum, b) => sum + b.value, 0);
-    const pool = { left: Math.max(0, income), held: before, deploys: new Map() };
-    pools.push(pool);
-    let short = 0;
-    const rows = list.map((id) => {
-      const t = byId.get(id);
-      const defenders = defendersOf(id);
-      let problem = null;
-      if (!t) problem = "unknown";
-      else if (before.has(id)) problem = "yours";
-      else if (others.has(id)) problem = "player";
-      else if (!t.next.some((n) => before.has(n))) problem = "far";
-      const attack = problem ? null : attackCost(defenders, settings);
-      if (!problem && !attack) problem = "huge";
-      if (problem) return { id, defenders, cost: 0, survivors: 0, from: null, deploy: 0, problem };
-      const from = t.next.filter((n) => before.has(n)).sort((a, b) => spare(b) - spare(a) || a - b)[0];
-      let need = Math.max(0, attack.cost - spare(from));
-      const deploy = need;
-      for (const p of pools) {
-        if (!need || !p.left || !p.held.has(from)) continue;
-        const d = Math.min(need, p.left);
-        p.left -= d;
-        need -= d;
-        const key = `${from}:${turn}`;
-        const entry = p.deploys.get(key) ?? { id: from, armies: 0, forTurn: turn };
-        entry.armies += d;
-        p.deploys.set(key, entry);
-      }
-      short += need;
-      armies.set(from, armies.get(from) + deploy - attack.cost);
-      armies.set(id, attack.survivors);
-      return { id, defenders, cost: attack.cost, survivors: attack.survivors, from, deploy, problem };
-    });
-    for (const r of rows) if (!r.problem) owned.add(r.id);
-    const done = new Set(holding.map((b) => b.id));
-    const finished = finishedBonuses(map, owned).filter((b) => !done.has(b.id));
-    const spent = rows.reduce((sum, r) => sum + r.cost, 0);
-    turns.push({ turn, income, spent, short, takes: rows, finished, pool });
+  const turn = ++play.turn;
+  const before = new Set(owned);
+  const holding = finishedBonuses(map, before);
+  const income = settings.income + holding.reduce((sum, b) => sum + b.value, 0);
+  const pool = { left: Math.max(0, income), held: before, deploys: ctx.track ? new Map() : null };
+  pools.push(pool);
+  let short = 0;
+  const rows = list.map((id) => {
+    const t = byId.get(id);
+    const defenders = defendersOf(id);
+    let problem = null;
+    if (!t) problem = "unknown";
+    else if (before.has(id)) problem = "yours";
+    else if (others.has(id)) problem = "player";
+    else if (!t.next.some((n) => before.has(n))) problem = "far";
+    const attack = problem ? null : attackCost(defenders, settings);
+    if (!problem && !attack) problem = "huge";
+    if (problem) return { id, defenders, cost: 0, survivors: 0, from: null, deploy: 0, problem };
+    const from = t.next.filter((n) => before.has(n)).sort((a, b) => spare(b) - spare(a) || a - b)[0];
+    let need = Math.max(0, attack.cost - spare(from));
+    const deploy = need;
+    for (const p of pools) {
+      if (!need || !p.left || !p.held.has(from)) continue;
+      const d = Math.min(need, p.left);
+      p.left -= d;
+      need -= d;
+      if (!p.deploys) continue;
+      const key = `${from}:${turn}`;
+      const entry = p.deploys.get(key) ?? { id: from, armies: 0, forTurn: turn };
+      entry.armies += d;
+      p.deploys.set(key, entry);
+    }
+    short += need;
+    armies.set(from, armies.get(from) + deploy - attack.cost);
+    armies.set(id, attack.survivors);
+    return { id, defenders, cost: attack.cost, survivors: attack.survivors, from, deploy, problem };
   });
+  for (const r of rows) if (!r.problem) owned.add(r.id);
+  const done = new Set(holding.map((b) => b.id));
+  const finished = finishedBonuses(map, owned).filter((b) => !done.has(b.id));
+  const spent = rows.reduce((sum, r) => sum + r.cost, 0);
+  return { turn, income, spent, short, takes: rows, finished, pool };
+}
+
+export function simulate({ map, starts, takes, others, defendersOf, startArmies, settings = SIM_DEFAULTS }) {
+  const ctx = context({ map, others, defendersOf, settings });
+  const play = newPlay(starts, startArmies);
+  const turns = takes.map((list) => playTurn(play, list, ctx));
   for (const t of turns) {
     t.deploys = [...t.pool.deploys.values()];
     t.free = t.pool.left;
     delete t.pool;
   }
-  const income = settings.income + finishedBonuses(map, owned).reduce((sum, b) => sum + b.value, 0);
-  return { turns, owned, income, armies, held: finishedBonuses(map, new Set(starts)) };
+  return { turns, owned: play.owned, income: incomeOf(ctx, play.owned), armies: play.armies, held: finishedBonuses(map, new Set(starts)) };
 }
 
 function finishTurns(sim) {
