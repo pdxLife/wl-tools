@@ -81,6 +81,46 @@ export function writeTakes(turns) {
   return out.join(",");
 }
 
+export const MAX_ORDERS = 60;
+const ORDER = /^(?:d(\d+)\.(\d+)|a(\d+)\.(\d+)\.(\d+))$/;
+
+// Turns written as takes, or as orders: "o", then deploys ("d" territory "." armies) and attacks or transfers ("a"
+// from "." to "." armies), joined with "-". A turn of orders has no takes of its own: the page works them out.
+export function readTurns(v) {
+  const takes = [], orders = [];
+  const seen = new Set();
+  for (const turn of (v || "").split(",").slice(0, MAX_TURNS)) {
+    const tokens = turn.split("-").filter(Boolean);
+    if (tokens[0] === "o") {
+      const list = [];
+      for (const token of tokens.slice(1, MAX_ORDERS + 1)) {
+        const m = ORDER.exec(token);
+        if (!m) continue;
+        const n = (i) => Number(m[i]);
+        if (m[1]) n(2) >= 1 && list.push({ kind: "deploy", id: n(1), armies: Math.min(n(2), 10000) });
+        else if (n(3) !== n(4) && n(5) >= 1) list.push({ kind: "move", from: n(3), to: n(4), armies: Math.min(n(5), 10000) });
+      }
+      takes.push([]);
+      orders.push(list);
+    } else {
+      takes.push(ids(turn).filter((id) => !seen.has(id) && seen.add(id)));
+      orders.push(null);
+    }
+  }
+  while (takes.length && !takes[takes.length - 1].length && !orders[orders.length - 1]) takes.pop(), orders.pop();
+  return { takes, orders };
+}
+
+export function writeTurns(takes, orders = []) {
+  const out = takes.map((t, i) => {
+    const list = orders[i];
+    if (!list) return t.join("-");
+    return ["o", ...list.map((o) => (o.kind === "deploy" ? `d${o.id}.${o.armies}` : `a${o.from}.${o.to}.${o.armies}`))].join("-");
+  });
+  while (out.length && !out[out.length - 1]) out.pop();
+  return out.join(",");
+}
+
 // Each player gets the highest free pick on their list, so a pick ranked above your lowest start that you didn't get
 // was already another player's when you got that start.
 export function deducedStarts(picks, mine) {
@@ -161,7 +201,7 @@ export function context({ map, others, defendersOf, settings = SIM_DEFAULTS, tra
 }
 
 export function newPlay(starts, startArmies) {
-  return { owned: new Set(starts), armies: new Map(starts.map((id) => [id, startArmies])), pools: [], turn: 0 };
+  return { owned: new Set(starts), armies: new Map(starts.map((id) => [id, startArmies])), pools: [], turn: 0, hurt: new Map() };
 }
 
 export function clonePlay(p) {
@@ -170,6 +210,7 @@ export function clonePlay(p) {
     armies: new Map(p.armies),
     pools: p.pools.map((q) => ({ left: q.left, held: q.held, deploys: q.deploys && new Map([...q.deploys].map(([k, v]) => [k, { ...v }])) })),
     turn: p.turn,
+    hurt: new Map(p.hurt),
   };
 }
 
@@ -182,6 +223,7 @@ export function incomeOf(ctx, owned) {
 // held as that turn started. Where a take could come from several territories, the turn's sources are chosen together
 // so the armies already standing cover as much as they can.
 export function playTurn(play, list, ctx) {
+  if (!Array.isArray(list)) return playOrders(play, list.orders, ctx);
   const { byId, map, others, defendersOf, settings } = ctx;
   const { owned, armies, pools } = play;
   const turn = ++play.turn;
@@ -192,7 +234,7 @@ export function playTurn(play, list, ctx) {
   pools.push(pool);
   const planned = list.map((id) => {
     const t = byId.get(id);
-    const defenders = defendersOf(id);
+    const defenders = play.hurt.get(id) ?? defendersOf(id);
     let problem = null;
     if (!t) problem = "unknown";
     else if (before.has(id)) problem = "yours";
@@ -224,6 +266,7 @@ export function playTurn(play, list, ctx) {
     short += need;
     armies.set(from, armies.get(from) + deploy - attack.cost);
     armies.set(id, attack.survivors);
+    play.hurt.delete(id);
     return { id, defenders, cost: attack.cost, survivors: attack.survivors, from, deploy, problem };
   });
   for (const r of rows) if (!r.problem) owned.add(r.id);
@@ -295,6 +338,82 @@ function payChanges(map, before, after) {
     const held = b.territories.filter((t) => after.has(t)).length;
     out.push({ bonus: b, change, held, finished: held === b.territories.length });
   }
+  return out;
+}
+
+// A turn written as war.app orders: deploys first, on territories held as the turn starts and within its income; then
+// attacks and transfers in order. Armies that moved this turn can't move again, one army stays behind, and a failed
+// attack leaves the neutral with what survived.
+function playOrders(play, orders, ctx) {
+  const { byId, map, others, defendersOf, settings } = ctx;
+  const { owned, armies, pools } = play;
+  const turn = ++play.turn;
+  const before = new Set(owned);
+  const holding = finishedBonuses(map, before);
+  const income = territoryIncome(settings, before.size) + bonusesIncome(map, before);
+  const pool = { left: 0, held: before, deploys: ctx.track ? new Map() : null };
+  pools.push(pool);
+  const k = killSettings(settings);
+  let deployed = 0;
+  const rows = orders.map((o) => ({ ...o }));
+  for (const r of rows) {
+    if (r.kind !== "deploy") continue;
+    const room = Math.max(0, income) - deployed;
+    if (!before.has(r.id)) r.problem = "notHeld";
+    else if (room < r.armies) r.problem = "overIncome";
+    r.used = r.problem === "notHeld" ? 0 : Math.min(r.armies, room);
+    if (!r.used) continue;
+    deployed += r.used;
+    armies.set(r.id, armies.get(r.id) + r.used);
+    if (pool.deploys) {
+      const entry = pool.deploys.get(r.id) ?? { id: r.id, armies: 0, forTurn: turn };
+      entry.armies += r.used;
+      pool.deploys.set(r.id, entry);
+    }
+  }
+  const free = new Map([...before].map((id) => [id, armies.get(id)]));
+  const spare = (id) => Math.min(free.get(id) ?? 0, (armies.get(id) ?? 0) - 1);
+  const takes = [];
+  for (const r of rows) {
+    if (r.kind !== "move") continue;
+    const from = byId.get(r.from);
+    if (!owned.has(r.from)) r.problem = "notHeld";
+    else if (!from?.next.includes(r.to)) r.problem = "far";
+    else if (others.has(r.to)) r.problem = "player";
+    r.used = r.problem ? 0 : Math.min(r.armies, spare(r.from));
+    if (!r.problem && r.used < 1) r.problem = before.has(r.from) ? "noArmies" : "justTaken";
+    if (r.problem) continue;
+    armies.set(r.from, armies.get(r.from) - r.used);
+    free.set(r.from, free.get(r.from) - r.used);
+    if (owned.has(r.to)) {
+      armies.set(r.to, armies.get(r.to) + r.used);
+      r.result = "moved";
+      continue;
+    }
+    const defenders = play.hurt.get(r.to) ?? defendersOf(r.to);
+    const kills = roundHalfUp(r.used * k.offense), lost = Math.min(r.used, roundHalfUp(defenders * k.defense));
+    r.defenders = defenders;
+    if (kills >= defenders && lost < r.used) {
+      owned.add(r.to);
+      armies.set(r.to, r.used - lost);
+      play.hurt.delete(r.to);
+      r.result = "taken";
+      r.survivors = r.used - lost;
+      takes.push({ id: r.to, defenders, cost: r.used, survivors: r.survivors, from: r.from, deploy: 0, problem: null });
+    } else {
+      r.result = "failed";
+      r.left = Math.max(0, defenders - kills);
+      r.back = r.used - lost;
+      play.hurt.set(r.to, r.left);
+      armies.set(r.from, armies.get(r.from) + r.back);
+    }
+  }
+  const done = new Set(holding.map((b) => b.id));
+  const finished = finishedBonuses(map, owned).filter((b) => !done.has(b.id));
+  const changes = ctx.track ? payChanges(map, before, owned) : null;
+  const spent = takes.reduce((sum, r) => sum + r.cost, 0);
+  const out = { turn, income, spent, short: 0, takes, finished, changes, pool, orders: rows, undeployed: Math.max(0, income - deployed) };
+  if (ctx.track) Object.assign(out, { start: before, owned: new Set(owned), spare: new Map([...before].map((id) => [id, Math.max(0, spare(id))])) });
   return out;
 }
 
