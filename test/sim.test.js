@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attackCost, baseIncome, bonusIncome, bonusesNear, compare, deducedStarts, foldBonuses, payouts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, writeTakes } from "../map/sim.js";
+import { attackCost, baseIncome, bonusIncome, bonusesNear, compare, deducedStarts, foldBonuses, payouts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, templateRules, territoryIncome, writeTakes } from "../map/sim.js";
 
 // 1-2-3-4-5 in a row; bonus A (+2) is 1, 2, 3 and bonus B (+3) is 4, 5.
 const MAP = {
@@ -201,4 +201,32 @@ test("maps without INSS pieces are left as they are", () => {
   plain.bonuses = plain.bonuses.filter((b) => b.territories.length !== 2);
   plain.bonuses = plain.bonuses.filter((b) => b.box || b.territories.length === 1);
   assert.equal(foldBonuses(plain), plain, "single-territory pieces only, like World of Earthsea's castles");
+});
+
+test("reads kill rates and an army per territories from a template's strategy line", () => {
+  assert.deepEqual(templateRules("6x3 · neutrals 2/2 · base +4 · 0% SR · cyclic · light fog · +1 per 2 territories"), { offense: null, defense: null, per: 2 });
+  assert.deepEqual(templateRules("5x3 · base +3 · 0% SR · cyclic · kill rates 75%/50%"), { offense: 75, defense: 50, per: null });
+  assert.deepEqual(templateRules(undefined), { offense: null, defense: null, per: null });
+});
+
+test("an army per territories pays when it beats the base income, as on French Brawl", () => {
+  const brawl = { income: 4, per: 2 };
+  assert.deepEqual([6, 9, 10, 11, 12, 13].map((n) => territoryIncome(brawl, n)), [4, 4, 5, 5, 6, 6]);
+  assert.deepEqual([4, 5, 10, 15].map((n) => territoryIncome({ income: 0, per: 5 }, n)), [0, 1, 2, 3]);
+  assert.equal(territoryIncome({ income: 5, per: 0 }, 40), 5);
+});
+
+test("a turn's takes share out the sources so no take is left short by an earlier one", () => {
+  const map = {
+    territories: [
+      { id: 1, next: [3, 4], bonuses: [] },
+      { id: 2, next: [3], bonuses: [] },
+      { id: 3, next: [1, 2], bonuses: [] },
+      { id: 4, next: [1], bonuses: [] },
+    ],
+    bonuses: [],
+  };
+  const turn = simulate({ map, starts: [1, 2], takes: [[3, 4]], others: new Set(), defendersOf: () => 2, startArmies: 3, settings: { income: 2, offense: 60, defense: 70 } }).turns[0];
+  assert.equal(turn.short, 0);
+  assert.deepEqual(turn.takes.map((r) => [r.id, r.from, r.deploy]), [[3, 2, 1], [4, 1, 1]]);
 });

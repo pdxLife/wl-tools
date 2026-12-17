@@ -106,24 +106,28 @@ its game and starts, from the same list as the picks page. Everything is kept af
   their war.app colours as hex without `#`, joined with `-` (empty for none); `sm` their teams joined
   with `-`, left out when there are no teams; `sa` the armies on your starts; `ax` the neutrals whose
   armies differ from `na` and `wa`, as `id.armies` joined with `-`.
-- `x`: your takes in the expansion planner, turns joined with `,` and IDs with `-`; `in`, `ko`, `kd`:
-  its base income and attack and defence kill rates in percent, when you changed them.
+- `x`: your takes in the expansion planner, turns joined with `,` and IDs with `-`; `in`, `ko`, `kd`,
+  `pt`: its base income, attack and defence kill rates in percent, and territories per army, when you
+  changed them.
 - `as`: the territories where you assume another player starts, joined with `-`.
 - `ox`: the opponent's takes, written like `x`; `op`: which opponent they belong to, as the player's
   place in `st` (counting from 0, you first), left out for the first opponent.
 
 With `st` the map shows everyone's starts in their colours, the Starts card lists the players, and
 the Take tool and the Expansion card plan your expansion: pick a turn and click the neutrals you'd
-take on it. Each turn shows its income (the base income plus the bonuses you hold as it starts),
+take on it. Each turn shows its income (the base income plus the bonuses you hold as it starts; with
+an army per few territories, as on French Brawl, the base income is a floor: at one per 2, 10
+territories pay 5 instead of 4),
 what each take costs for sure with no luck and straight rounding (the same sums as the Attack page),
-where it attacks from, and where to deploy. A take attacks from the bordering territory, held as its
-turn started, with the most armies to spare; one army stays behind, the armies already there count
-first, and the rest is deployed there. Income a turn doesn't need can be deployed for a later take
+where it attacks from, and where to deploy. A take attacks from a bordering territory held as its
+turn started; one army stays behind, the armies already there count first, and the rest is deployed
+there. Where a take could come from several territories, the turn's sources are chosen together, so
+one take doesn't use up the armies another needs. Income a turn doesn't need can be deployed for a later take
 on any territory held as that turn started, so the advice may say "3 on Argentina for turn 2"; what's
 left is "where you like". A turn is short when its income can't cover its takes. The selected turn's
 deployments show on the map as green badges. Local deployments and multi-attack aren't counted. The
-base income comes from the template's strategy line when the game matches one, else 5; kill rates
-default to 60% and 70%. The same line gives the armies on starts, on neutrals and on starts nobody
+base income, kill rates and territories per army come from the template's strategy line when the
+game matches one, else 5, 60% and 70%, and none. The same line gives the armies on starts, on neutrals and on starts nobody
 picks when the link leaves them out (`sa`, `na`, `up`), else starts have 1 and the other two 2.
 Armies on unpicked starts, shown when the link has `pk`, sets the last: before picking, every
 territory you could pick that isn't a start counts as one nobody picks. Bonuses near you lists the bonuses you hold part of or border, with the
