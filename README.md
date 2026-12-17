@@ -97,7 +97,8 @@ its game and starts, from the same list as the picks page. Everything is kept af
 - `g`, `s`: the game and starts, as on the picks page; they cap the pick list.
 - `p`: your picks in order, `w`: wastelands, `pk`: the territories you can pick, all territory IDs
   joined with `-`.
-- `na`, `wa`: the armies on neutrals and on wastelands.
+- `na`, `wa`: the armies on neutrals and on wastelands; `up`: the armies on starts nobody picks (the
+  territories in `pk` left neutral), when you changed them.
 - `a`: arrows as `from_to` pairs joined with `,`; `t`: a note as `id:text`, once per note; `c=1`:
   bonus colours instead of plain territories.
 - After picking: `st`, every player's territories at the start of turn 1, you first, players joined
@@ -122,7 +123,10 @@ on any territory held as that turn started, so the advice may say "3 on Argentin
 left is "where you like". A turn is short when its income can't cover its takes. The selected turn's
 deployments show on the map as green badges. Local deployments and multi-attack aren't counted. The
 base income comes from the template's strategy line when the game matches one, else 5; kill rates
-default to 60% and 70%. Bonuses near you lists the bonuses you hold part of or border, with the
+default to 60% and 70%. The same line gives the armies on starts, on neutrals and on starts nobody
+picks when the link leaves them out (`sa`, `na`, `up`), else starts have 1 and the other two 2.
+Armies on unpicked starts, shown when the link has `pk`, sets the last: before picking, every
+territory you could pick that isn't a start counts as one nobody picks. Bonuses near you lists the bonuses you hold part of or border, with the
 armies to take the rest, cheapest per income first and those another player is in last. Clear
 takes starts the plan over from turn 1 and keeps your picks and guesses.
 
@@ -155,12 +159,13 @@ your lowest start that you didn't get was already someone else's, and is drawn l
 map shows it, so reordering the list changes what it works out.
 
 The userscript sends `m`, `gid`, `g`, `s`, `p`, `w`, `pk`, `na` and `wa` from a game, and from turn 1
-on `st`, `sn`, `sc`, `sm`, `sa` and `ax`; don't rename or drop them. It never sends `as`, `ox` or `op`.
+on `st`, `sn`, `sc`, `sm`, `sa` and `ax`; don't rename or drop them. It never sends `up`, `as`, `ox` or `op`; from turn 1, `ax` already
+carries the unpicked starts it can see.
 
 Plans are also saved in the browser (`localStorage`, key `wl-tools.map-plans`), one per game, and
 kept 7 days after their last change, at most 50. Nothing is saved until you pick, write a note,
 draw an arrow, take a territory, assume a start or name the plan. Opening a game link again keeps the link's game
-facts (`g`, `s`, `pk`, `w`, `na`, `wa`, `st`, `sn`, `sc`, `sm`, `sa`, `ax`) and the saved plan's
+facts (`g`, `s`, `pk`, `w`, `na`, `wa`, `up`, `st`, `sn`, `sc`, `sm`, `sa`, `ax`) and the saved plan's
 notes, arrows, colours, both plans' takes, assumed starts and expansion settings, and its picks unless it has none. Recent plans reopens or deletes them, and a delete can be undone for 5 seconds.
 
 Each map is a module in `map/maps/`, made from war.app's own data: the map details its map preview

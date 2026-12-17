@@ -55,6 +55,28 @@ can then edit like any plan.
       armies in 39 of 40 cases (the miss: 23 income instead of 25 after 5 turns from three 5-army
       starts).
 
+## 4. Armies on unpicked starts
+
+Done: the territories you could pick that nobody picks keep their own army count, often different
+from the other neutrals, and the planner now uses it.
+
+- [x] Read the template's strategy line ("3x6 · neutrals 3/2 · …") for the armies on starts, on
+      neutrals and on unpicked starts when the link leaves them out.
+- [x] An Armies on unpicked starts field in the Expansion card, kept in the link as `up` and in the
+      saved plan as a game fact. The userscript doesn't send it: from turn 1, `ax` already has the
+      unpicked starts it can see.
+- [x] Takes, Bonuses near you, the comparison and Suggest all cost unpicked starts at that count;
+      the map and tooltips show it.
+
+## 5. Suggest picks
+
+Planned, not started.
+
+- [ ] Run Suggest on candidate sets of starts from the territories you can pick, and rank them by
+      income or armies after N turns.
+- [ ] Try only the most promising starts: every combination is far too many to search.
+- [ ] Show the best few sets on the map, to copy into your pick list.
+
 ## Not planned
 
 - Learning an opponent's habits from past games: it would need game histories from war.app's API,

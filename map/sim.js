@@ -30,6 +30,14 @@ export function baseIncome(glance) {
   return m ? Number(m[1]) : null;
 }
 
+// The armies in a template's strategy line ("3x6 · neutrals 3/2 · …"): on each start, on neutrals, and on starts
+// nobody picks.
+export function templateArmies(glance) {
+  const s = /^\s*\d+x(\d+)\s*(?:·|$)/.exec(glance || "");
+  const n = /(?:^|·)\s*neutrals (\d+)\/(\d+)\s*(?:·|$)/.exec(glance || "");
+  return { starts: s ? Number(s[1]) : null, neutral: n ? Number(n[1]) : null, unpicked: n ? Number(n[2]) : null };
+}
+
 export function playerRole(players, i) {
   if (i === 0) return "you";
   const team = players[0].team;
