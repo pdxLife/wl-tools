@@ -1,7 +1,7 @@
 import { DEFAULTS, needed } from "../attack/attack.js";
 import { roundHalfUp } from "../blockade/blockade.js";
 
-export const SIM_DEFAULTS = { income: 5, offense: 60, defense: 70 };
+export const SIM_DEFAULTS = { income: 5, offense: 60, defense: 70, per: 0 };
 export const MAX_TURNS = 10;
 const HEX = /^[0-9a-f]{6}$/i;
 
@@ -28,6 +28,19 @@ export function readPlayers(h) {
 export function baseIncome(glance) {
   const m = /(?:^|·)\s*base ([+-]?\d+)\s*(?:·|$)/.exec(glance || "");
   return m ? Number(m[1]) : null;
+}
+
+// The rules in a template's strategy line that change expansion: kill rates ("kill rates 75%/50%") and an army for
+// every few territories ("+1 per 2 territories").
+export function templateRules(glance) {
+  const k = /(?:^|·)\s*kill rates (\d+)%\/(\d+)%\s*(?:·|$)/.exec(glance || "");
+  const p = /(?:^|·)\s*\+1 per (\d+) territor(?:y|ies)\s*(?:·|$)/.exec(glance || "");
+  return { offense: k ? Number(k[1]) : null, defense: k ? Number(k[2]) : null, per: p ? Number(p[1]) : null };
+}
+
+// With an army for every few territories, the base income is a floor: 10 territories at one per 2 pay 5, not 4 + 5.
+export function territoryIncome(settings, territories) {
+  return settings.per > 0 ? Math.max(settings.income, Math.floor(territories / settings.per)) : settings.income;
 }
 
 // The armies in a template's strategy line ("3x6 · neutrals 3/2 · …"): on each start, on neutrals, and on starts
@@ -161,24 +174,23 @@ export function clonePlay(p) {
 }
 
 export function incomeOf(ctx, owned) {
-  return ctx.settings.income + bonusesIncome(ctx.map, owned);
+  return territoryIncome(ctx.settings, owned.size) + bonusesIncome(ctx.map, owned);
 }
 
-// Each take attacks from the bordering territory, held as the turn started, with the most armies to spare (one stays
-// behind); what it lacks is deployed there. Income a turn doesn't need stays unplaced until a later take can use it:
-// it can go on any territory held as that turn started.
+// Each take attacks from a bordering territory held as the turn started; one army stays behind, and what it lacks is
+// deployed there. Income a turn doesn't need stays unplaced until a later take can use it: it can go on any territory
+// held as that turn started. Where a take could come from several territories, the turn's sources are chosen together
+// so the armies already standing cover as much as they can.
 export function playTurn(play, list, ctx) {
   const { byId, map, others, defendersOf, settings } = ctx;
   const { owned, armies, pools } = play;
-  const spare = (id) => armies.get(id) - 1;
   const turn = ++play.turn;
   const before = new Set(owned);
   const holding = finishedBonuses(map, before);
-  const income = settings.income + bonusesIncome(map, before);
+  const income = territoryIncome(settings, before.size) + bonusesIncome(map, before);
   const pool = { left: Math.max(0, income), held: before, deploys: ctx.track ? new Map() : null };
   pools.push(pool);
-  let short = 0;
-  const rows = list.map((id) => {
+  const planned = list.map((id) => {
     const t = byId.get(id);
     const defenders = defendersOf(id);
     let problem = null;
@@ -188,9 +200,15 @@ export function playTurn(play, list, ctx) {
     else if (!t.next.some((n) => before.has(n))) problem = "far";
     const attack = problem ? null : attackCost(defenders, settings);
     if (!problem && !attack) problem = "huge";
+    const options = problem ? [] : t.next.filter((n) => before.has(n)).sort((a, b) => armies.get(b) - armies.get(a) || a - b);
+    return { id, defenders, attack, problem, options };
+  });
+  const sources = chooseSources(planned, armies, pools);
+  let short = 0;
+  const rows = planned.map(({ id, defenders, attack, problem }, i) => {
     if (problem) return { id, defenders, cost: 0, survivors: 0, from: null, deploy: 0, problem };
-    const from = t.next.filter((n) => before.has(n)).sort((a, b) => spare(b) - spare(a) || a - b)[0];
-    let need = Math.max(0, attack.cost - spare(from));
+    const from = sources[i];
+    let need = Math.max(0, attack.cost - (armies.get(from) - 1));
     const deploy = need;
     for (const p of pools) {
       if (!need || !p.left || !p.held.has(from)) continue;
@@ -214,6 +232,58 @@ export function playTurn(play, list, ctx) {
   const spent = rows.reduce((sum, r) => sum + r.cost, 0);
   const changes = ctx.track ? payChanges(map, before, owned) : null;
   return { turn, income, spent, short, takes: rows, finished, changes, pool };
+}
+
+// What a choice of sources costs: armies short (income can't cover them), then armies deployed.
+function sourcesCost(planned, sources, armies, pools) {
+  const left = pools.map((p) => p.left);
+  const spare = new Map();
+  let short = 0, deploy = 0;
+  planned.forEach(({ attack, problem }, i) => {
+    if (problem) return;
+    const from = sources[i];
+    const has = spare.get(from) ?? armies.get(from) - 1;
+    let need = Math.max(0, attack.cost - has);
+    deploy += need;
+    spare.set(from, has + need - attack.cost);
+    for (let k = 0; k < pools.length && need; k++) {
+      if (!left[k] || !pools[k].held.has(from)) continue;
+      const d = Math.min(need, left[k]);
+      left[k] -= d;
+      need -= d;
+    }
+    short += need;
+  });
+  return short * 1e6 + deploy;
+}
+
+const MAX_SOURCE_TRIES = 4096;
+
+// The best sources for a turn's takes: the one with the most armies for each, unless another choice covers more. Every
+// choice is tried when there are few enough; ties keep the earlier choice in each take's order.
+function chooseSources(planned, armies, pools) {
+  const first = planned.map((p) => p.options[0] ?? null);
+  const open = planned.map((p, i) => (p.options.length > 1 ? i : -1)).filter((i) => i >= 0);
+  if (!open.length) return first;
+  const tries = open.reduce((n, i) => n * planned[i].options.length, 1);
+  if (tries > MAX_SOURCE_TRIES) return first;
+  let best = first, bestCost = sourcesCost(planned, first, armies, pools);
+  if (!bestCost) return first;
+  const pick = [...first];
+  const walk = (k) => {
+    if (k === open.length) {
+      const cost = sourcesCost(planned, pick, armies, pools);
+      if (cost < bestCost) [best, bestCost] = [[...pick], cost];
+      return;
+    }
+    for (const from of planned[open[k]].options) {
+      pick[open[k]] = from;
+      walk(k + 1);
+      if (!bestCost) return;
+    }
+  };
+  walk(0);
+  return best;
 }
 
 // The bonuses whose pay changed between two sets of territories: finished ones, and folded ones held in part.

@@ -4,7 +4,7 @@ import { MAPS } from "./maps/index.js";
 import { renderStrategy, strategyFor } from "../strategy-card.js";
 import { farLinks } from "./links.js";
 import { KEEP_DAYS, KEY, dropPlan, getPlan, mergeWithSaved, newPlanKey, planId, putPlan, readPlans } from "./plans.js";
-import { MAX_TURNS, SIM_DEFAULTS, baseIncome, bonusesNear, compare, deducedStarts, foldBonuses, payouts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, writeTakes } from "./sim.js";
+import { MAX_TURNS, SIM_DEFAULTS, baseIncome, bonusesNear, compare, deducedStarts, foldBonuses, payouts, playerRole, readArmies, readPlayers, readTakes, simulate, templateArmies, templateRules, writeTakes } from "./sim.js";
 
 const $ = (id) => document.getElementById(id);
 const SVG = "http://www.w3.org/2000/svg";
@@ -22,6 +22,12 @@ const HINTS = {
 const OTHERS = "#64748b";
 const GAME_LINK = ["st", "sn", "sc", "sm", "sa", "ax"];
 const BUSY_LINKS = 150;
+const SIM_FIELDS = [
+  ["simIncome", "income", "in", -1000, 1000],
+  ["simOffense", "offense", "ko", 1, 100],
+  ["simDefense", "defense", "kd", 0, 100],
+  ["simPer", "per", "pt", 0, 100],
+];
 const PALETTE = ["#4f46e5", "#dc2626", "#16a34a", "#d97706", "#0891b2", "#c026d3", "#65a30d", "#e11d48"];
 
 const store = (() => {
@@ -63,7 +69,7 @@ const state = {
   side: "you",
   assumed: new Set(),
   turn: 1,
-  sim: { ...SIM_DEFAULTS },
+  sim: { income: null, offense: null, defense: null, per: null },
 };
 
 let MAP = null;
@@ -168,9 +174,9 @@ function readHash() {
   state.turn = Math.min(Math.max(state.turn, 1), Math.min(sideTakes().length + 1, MAX_TURNS));
   const num = (k, lo, hi) => {
     const n = Number(h.get(k));
-    return h.has(k) && Number.isInteger(n) && n >= lo && n <= hi ? n : SIM_DEFAULTS[{ in: "income", ko: "offense", kd: "defense" }[k]];
+    return h.has(k) && Number.isInteger(n) && n >= lo && n <= hi ? n : null;
   };
-  state.sim = { income: h.has("in") ? num("in", -1000, 1000) : null, offense: num("ko", 1, 100), defense: num("kd", 0, 100) };
+  state.sim = Object.fromEntries(SIM_FIELDS.map(([, k, field, lo, hi]) => [k, num(field, lo, hi)]));
 }
 
 function writeHash() {
@@ -195,9 +201,7 @@ function writeHash() {
   if (oppTakes) h.set("ox", oppTakes);
   if (state.opp !== null) h.set("op", state.opp);
   if (state.assumed.size) h.set("as", [...state.assumed].sort((a, b) => a - b).join("-"));
-  if (state.sim.income !== null) h.set("in", state.sim.income);
-  if (state.sim.offense !== SIM_DEFAULTS.offense) h.set("ko", state.sim.offense);
-  if (state.sim.defense !== SIM_DEFAULTS.defense) h.set("kd", state.sim.defense);
+  for (const [, k, field] of SIM_FIELDS) if (state.sim[k] !== null) h.set(field, state.sim[k]);
   history.replaceState(null, "", "#" + h.toString());
 }
 
@@ -259,12 +263,19 @@ function otherColor() {
   return rivals.length === 1 ? playerColor(rivals[0]) : OTHERS;
 }
 
-let templateCache = { key: null, armies: null };
+let templateCache = { key: null, armies: null, settings: null };
+
+function templateGlance() {
+  const key = `${state.mapId}|${state.game}|${state.starts}|${chosen?.id ?? ""}`;
+  if (templateCache.key !== key) {
+    const glance = strategyFor(fittingTemplates().map((t) => t.id))?.glance;
+    templateCache = { key, armies: templateArmies(glance), settings: { income: baseIncome(glance), ...templateRules(glance) } };
+  }
+  return templateCache;
+}
 
 function templateDefaults() {
-  const key = `${state.mapId}|${state.game}|${state.starts}|${chosen?.id ?? ""}`;
-  if (templateCache.key !== key) templateCache = { key, armies: templateArmies(strategyFor(fittingTemplates().map((t) => t.id))?.glance) };
-  return templateCache.armies;
+  return templateGlance().armies;
 }
 
 function neutralArmies() {
@@ -338,8 +349,8 @@ function takenTurns(takes = state.takes) {
 }
 
 function simSettings() {
-  const income = state.sim.income ?? baseIncome(strategyFor(fittingTemplates().map((t) => t.id))?.glance) ?? SIM_DEFAULTS.income;
-  return { ...state.sim, income };
+  const fromTemplate = templateGlance().settings;
+  return Object.fromEntries(SIM_FIELDS.map(([, k]) => [k, state.sim[k] ?? fromTemplate[k] ?? SIM_DEFAULTS[k]]));
 }
 
 function runSim(side = state.side) {
@@ -696,9 +707,7 @@ function renderExpansion(sim) {
   const opp = isOpp();
   const who = opp ? them() : "you";
   const settings = simSettings();
-  for (const [id, k] of [["simIncome", "income"], ["simOffense", "offense"], ["simDefense", "defense"]]) {
-    if (document.activeElement !== $(id)) $(id).value = settings[k];
-  }
+  for (const [id, k] of SIM_FIELDS) if (document.activeElement !== $(id)) $(id).value = settings[k];
   if (document.activeElement !== $("simStarts")) $("simStarts").value = startArmies() ?? 1;
   $("simUnpickedLabel").hidden = !state.pickable;
   if (document.activeElement !== $("simUnpicked")) $("simUnpicked").value = unpickedArmies() ?? 2;
@@ -1400,10 +1409,11 @@ function setupEvents() {
     state.unpicked = v !== "" && Number.isFinite(n) ? Math.min(Math.max(n, 0), 1000) : null;
     render();
   });
-  for (const [id, k, lo, hi] of [["simIncome", "income", -1000, 1000], ["simOffense", "offense", 1, 100], ["simDefense", "defense", 0, 100]]) {
+  for (const [id, k, , lo, hi] of SIM_FIELDS) {
     $(id).addEventListener("change", () => {
-      const n = Math.round(Number($(id).value));
-      state.sim[k] = Number.isFinite(n) ? Math.min(Math.max(n, lo), hi) : SIM_DEFAULTS[k];
+      const v = $(id).value.trim();
+      const n = Math.round(Number(v));
+      state.sim[k] = v !== "" && Number.isFinite(n) ? Math.min(Math.max(n, lo), hi) : null;
       render();
     });
   }
