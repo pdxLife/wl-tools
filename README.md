@@ -213,7 +213,7 @@ can open.
 
 Makes a war.app map in the browser, for people who have never made one: draw the land or trace a
 picture, divide it into territories, connect them over water, group them into bonuses, check the
-result against war.app's rules, and export it. The page isn't in the menus yet; see `ROADMAP.md`.
+result against war.app's rules, and export it.
 
 The map is a grid of 2 × 2 pixel cells (`maker/grid.js`), each holding a territory number, sea (0) or
 unused land (65535). So territories can't overlap, and the ones that touch are found by looking.
@@ -236,7 +236,9 @@ details to a new drawing by number.
   [Set map details API](https://war.app/wiki/Set_map_details_API): `setTerritoryName`,
   `setTerritoryCenterPoint`, `addTerritoryConnection`, `addBonus` and `addTerritoryToBonus`. It never
   holds an email or API token. war.app only accepts these calls from its own pages, so this page
-  can't send them.
+  can't send them. The userscript's **Fill in from Map maker** button in war.app's map designer reads
+  this file (from 3.91.0) and sends them. It refuses a file with any other command or value, so a new
+  one needs a userscript release first.
 
 Maps are saved in the browser (IndexedDB, `wl-tools-maker`) with no expiry, and can be saved and
 opened as a project file. The picture you trace stays in the browser: it's in neither the project file
