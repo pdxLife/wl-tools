@@ -82,8 +82,9 @@ Making war.app maps without drawing software (`maker/`), one pull request per st
 
 - [x] The editor: blank canvas, tracing a picture, territories, connections, bonuses, checks, export
       and saved projects. The page isn't in the menus or the index yet.
-- [ ] Upload a test drawing to war.app to check what its wiki doesn't say, such as whether the sea
-      rectangle shows.
+- [x] Upload a test drawing to war.app to check what its wiki doesn't say. The sea rectangle, unused
+      land, lettering and connection lines all show, territories with holes work, and a bonus made
+      in the designer finds its box by name.
 - [ ] A button in the userscript that sends the details file to war.app from its map designer. Then
       add the file format to the userscript rule in `CLAUDE.md`, and list the page in the menus and
       the index.
