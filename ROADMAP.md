@@ -88,7 +88,7 @@ Making war.app maps without drawing software (`maker/`), one pull request per st
 - [x] A button in the userscript (3.91.0) that sends the details file to war.app from its map
       designer, and the page in the menus and the index.
 - [x] Generated maps: choose the shape of the land and the number of territories, then edit.
-- [ ] Real-world borders: countries and their first-level regions from Natural Earth (public domain),
+- [x] Real-world borders: countries and their first-level regions from Natural Earth (public domain),
       kept in the repo so the page still makes no network requests.
 
 ## Not planned

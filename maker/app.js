@@ -4,8 +4,10 @@ import { BOX, connectionLines, inkOn, measure, nameOf, nextTo, placeBoxes, place
 import { CELL, LAND, SEA, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, replaceAll } from "./grid.js";
 import { generate, mostTerritories } from "./generate.js";
 import { letter } from "./lettering.js";
+import { chosenBorders, loadPicker, setupPicker, showMode } from "./picker.js";
 import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
+import { fromBorders } from "./world.js";
 
 const $ = (id) => document.getElementById(id);
 const STEPS = {
@@ -629,8 +631,7 @@ const unusedCells = () => [...P.grid.cells.keys()].filter((i) => P.grid.cells[i]
 
 // War.app matches a new drawing to the map's details by territory number, so once a map has been exported its numbers
 // aren't given out again.
-function generateInto(options) {
-  const made = generate({ width: P.size[0], height: P.size[1], ...options });
+function fillWith(made) {
   const first = P.exported && P.nextId + made.count < LAND ? P.nextId - 1 : 0;
   P.grid.cells = made.cells.map((v) => (isTerritory(v) ? v + first : v));
   P.nextId = Math.max(P.nextId, first + made.count + 1);
@@ -645,6 +646,7 @@ function generateInto(options) {
   }
 }
 
+const generateInto = (options) => fillWith(generate({ width: P.size[0], height: P.size[1], ...options }));
 const generatorOptions = (kind, count, continents) => ({ kind: $(kind).value, territories: Number($(count).value), continents: Number($(continents).value) });
 
 function setupPanels() {
@@ -941,12 +943,37 @@ function showStartFields() {
   const how = $("newStart").value;
   for (const e of document.querySelectorAll("[data-start]")) e.hidden = e.dataset.start !== how;
   $("newContinentsRow").hidden = how !== "generated" || $("newKind").value !== "continents";
+  $("newCountRow").hidden = how === "empty" || (how === "borders" && $("newMode").value !== "fitted");
+  if (how === "borders") {
+    $("newCount").max = 300;
+    loadPicker();
+    return showMode();
+  }
   limitCount($("newCount"), $("newSize").value.split("x").map(Number), $("newKind").value);
+}
+
+async function startFromBorders(size) {
+  let made;
+  try {
+    const [borders, options] = chosenBorders();
+    made = fromBorders(borders, { ...options, size });
+  } catch (err) {
+    return toast(err.message);
+  }
+  await open(newProject({ name: $("newName").value.trim(), width: made.width, height: made.height }));
+  fillWith(made);
+  shape = null;
+  updateValues();
+  refresh();
+  save();
+  $("newName").value = "";
+  window.scrollTo({ top: 0 });
 }
 
 function setupProjects() {
   $("showStart").onclick = showStart;
-  $("newStart").onchange = $("newKind").onchange = showStartFields;
+  setupPicker();
+  $("newStart").onchange = $("newKind").onchange = $("newMode").onchange = showStartFields;
   $("newSize").onchange = () => {
     $("newCount").value = { "1000x750": 40, "1400x1000": 100, "2000x1500": 200 }[$("newSize").value];
     showStartFields();
@@ -955,6 +982,7 @@ function setupProjects() {
   $("newForm").onsubmit = async (e) => {
     e.preventDefault();
     let [width, height] = $("newSize").value.split("x").map(Number), image = null;
+    if ($("newStart").value === "borders") return startFromBorders(width * height);
     const generated = $("newStart").value === "generated";
     const file = !generated && $("newPicture").files[0];
     if (file) {
