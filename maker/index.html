@@ -19,7 +19,7 @@
 <main>
   <header class="page-head">
     <h1>Map maker</h1>
-    <p class="lede" id="lede">Make a map for War.app without any drawing software. Draw the land or trace a picture, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
+    <p class="lede" id="lede">Make a map for War.app without any drawing software. Generate one, draw the land or trace a picture, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
   </header>
 
   <section class="card" id="start" hidden>
@@ -27,6 +27,12 @@
     <form id="newForm">
       <div class="setup">
         <label class="grow">Map name <input type="text" id="newName" maxlength="80" placeholder="For example, Northern Isles" autocomplete="off"></label>
+        <label>Start with
+          <select id="newStart">
+            <option value="empty">An empty map or a picture</option>
+            <option value="generated">A generated map</option>
+          </select>
+        </label>
         <label>Size
           <select id="newSize">
             <option value="1000x750">Small, 20 to 60 territories</option>
@@ -34,9 +40,20 @@
             <option value="2000x1500">Large, 150 to 300 territories</option>
           </select>
         </label>
-        <label>Picture to trace (optional) <input type="file" id="newPicture" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+        <label data-start="empty">Picture to trace (optional) <input type="file" id="newPicture" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+        <label data-start="generated">Land
+          <select id="newKind">
+            <option value="continent">One continent</option>
+            <option value="continents">Several continents</option>
+            <option value="islands">Islands</option>
+            <option value="sea">Land around a sea</option>
+          </select>
+        </label>
+        <label id="newContinentsRow">Continents <input type="number" id="newContinents" min="2" max="5" value="3" required></label>
+        <label data-start="generated">Territories <input type="number" id="newCount" min="20" max="300" value="100" required></label>
       </div>
-      <p class="small">With a picture, the map takes its proportions. The picture is only a guide and never becomes part of the map, but what you trace from it does, so only trace pictures you made or may reuse.</p>
+      <p class="small" data-start="generated">You get a whole map with territories, connections over water, bonuses and made-up names. Change anything you like, or generate another in the Land step.</p>
+      <p class="small" data-start="empty">With a picture, the map takes its proportions. The picture is only a guide and never becomes part of the map, but what you trace from it does, so only trace pictures you made or may reuse.</p>
       <div class="row-actions"><button class="btn primary">Start</button></div>
     </form>
   </section>
@@ -92,6 +109,26 @@
           <label>Sea <input type="color" id="seaColor"></label>
           <label>Unused land <input type="color" id="landColor"></label>
         </div>
+      </section>
+
+      <section class="card" data-panel="land">
+        <h2>Generate a map</h2>
+        <form id="generateForm">
+          <div class="fields">
+            <label class="whole">Land
+              <select id="kind">
+                <option value="continent">One continent</option>
+                <option value="continents">Several continents</option>
+                <option value="islands">Islands</option>
+                <option value="sea">Land around a sea</option>
+              </select>
+            </label>
+            <label>Territories <input type="number" id="count" min="20" max="300" value="100" required></label>
+            <label id="continentsRow">Continents <input type="number" id="continents" min="2" max="5" value="3" required></label>
+          </div>
+          <div class="row-actions"><button class="btn">Generate</button></div>
+        </form>
+        <p class="small">Replaces everything drawn so far, with its names, connections and bonuses. Each one is different. Undo brings the last one back.</p>
       </section>
 
       <section class="card" data-panel="land territories">

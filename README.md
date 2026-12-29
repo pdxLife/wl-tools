@@ -211,7 +211,7 @@ can open.
 
 ## Map maker (`maker/`)
 
-Makes a war.app map in the browser, for people who have never made one: draw the land or trace a
+Makes a war.app map in the browser, for people who have never made one: generate one, draw the land or trace a
 picture, divide it into territories, connect them over water, group them into bonuses, check the
 result against war.app's rules, and export it.
 
@@ -221,6 +221,13 @@ unused land (65535). So territories can't overlap, and the ones that touch are f
 both neighbours. A territory's number is never given to another one, because war.app matches the
 details to a new drawing by number.
 
+- **Generate a map** (`maker/generate.js`) fills the grid with one continent, several, islands or land
+  around a sea, then divides it, connects it over water, groups it into bonuses and names it
+  (`maker/names.js`). The coast is a rough shape plus noise, cut at the height that gives the wanted
+  share of land. Territories too small for their army number join a neighbour and large ones are split,
+  so the count stays as asked. Lines over water never cross each other or pass under a territory, and
+  every territory can be reached. A map that was never exported is numbered from 1 again; after an
+  export the numbers go on, since war.app would give a new territory the old one's details.
 - **Suggest bonuses** groups neighbouring territories that have no bonus. The suggested income is the
   number of territories minus 1, or minus 2 from 6 territories up when at most 2 need defending, after
   the table in war.app's [wiki](https://war.app/wiki/Map_Making_Details).

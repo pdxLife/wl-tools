@@ -3,7 +3,9 @@ import test from "node:test";
 import { suggestGroups, suggestValue } from "../maker/bonuses.js";
 import { check } from "../maker/checks.js";
 import { linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
-import { CELL, LAND, SEA, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, random } from "../maker/grid.js";
+import { CELL, LAND, SEA, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, patches, random } from "../maker/grid.js";
+import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
+import { STYLE_COUNT, namer } from "../maker/names.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import { rasterize, trace } from "../maker/trace.js";
 
@@ -289,4 +291,65 @@ test("the grid's compact form survives long runs", () => {
   const cells = new Uint16Array(300000).fill(LAND);
   cells[5] = 1;
   assert.deepEqual(decode(encode(cells), cells.length), cells);
+});
+
+const generated = (kind, seed, { width = 1000, height = 750, territories = 40, continents = 3 } = {}) => {
+  const made = generate({ width, height, kind, territories, continents }, random(seed));
+  const p = newProject({ name: made.title, width, height });
+  Object.assign(p, { names: made.names, links: made.links, nextId: made.count + 1 });
+  p.grid.cells = made.cells;
+  const next = nextTo(p, measure(p));
+  p.bonuses = made.bonuses.map(({ name, ids }, k) => ({ id: k + 1, name, value: suggestValue(ids, next), auto: true, color: "#336699", ids, box: null, nameAt: null }));
+  return { made, p };
+};
+
+for (const kind of Object.keys(SHAPES)) {
+  test(`a generated map (${kind}) meets every rule, with the asked number of territories`, () => {
+    for (const [seed, options] of [[1, {}], [2, { territories: 20 }], [3, { width: 1400, height: 1000, territories: 120 }]]) {
+      const { made, p } = generated(kind, seed, options);
+      const { shape, boxes, words, svg } = outputs(p);
+      const found = check(p, shape, { boxes, words, bytes: svg.length });
+      assert.deepEqual(found.filter((x) => x.level === "rule").map((x) => x.text), []);
+      assert.ok(!found.some((x) => ["cut-off", "barely", "no-home", "pieces"].includes(x.code)), found.map((x) => x.code).join());
+      assert.equal(made.count, options.territories ?? 40);
+      assert.deepEqual(shape.ids, Array.from({ length: made.count }, (_, k) => k + 1));
+    }
+  });
+}
+
+test("several continents are as many as asked", () => {
+  for (const continents of [2, 3, 4, 5]) {
+    const { p } = generated("continents", continents * 7, { width: 1400, height: 1000, territories: 100, continents });
+    const large = patchesOf(p.grid).filter((n) => n > p.grid.cells.length * 0.42 / (continents * 3));
+    assert.equal(large.length, continents);
+  }
+});
+
+function patchesOf(grid) {
+  const land = { ...grid, cells: grid.cells.map((v) => (v === SEA ? SEA : LAND)) };
+  return patches(land, (v) => v === LAND).list.map((x) => x.cells.length);
+}
+
+test("the same seed makes the same map, and another a different one", () => {
+  const [a, b, c] = [5, 5, 6].map((seed) => generated("islands", seed).made);
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a.cells, c.cells);
+});
+
+test("more territories than fit are cut to what fits", () => {
+  const { made } = generated("islands", 4, { territories: 300 });
+  assert.equal(made.count, mostTerritories(1000, 750, "islands"));
+});
+
+test("made-up names never repeat, whatever their style", () => {
+  const name = namer(random(3), ["Varnholm"]);
+  const names = Array.from({ length: 1000 }, (_, k) => name(k % STYLE_COUNT));
+  assert.equal(new Set(names.map((n) => n.toLowerCase())).size, 1000);
+  assert.ok(names.every((n) => /^[A-Z][a-z]+$/.test(n) && n !== "Varnholm"));
+});
+
+test("a project from before generated maps counts as exported", () => {
+  const { exported, ...old } = serialize(island());
+  assert.equal(exported, false);
+  assert.equal(parse(old).exported, true);
 });

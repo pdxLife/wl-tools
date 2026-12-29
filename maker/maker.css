@@ -58,6 +58,7 @@ input[type="range"] { accent-color: var(--accent); }
 #cursor { fill: none; stroke: #111827; stroke-width: 1; vector-effect: non-scaling-stroke; }
 
 .fields input[type="color"] { width: 100%; height: 36px; padding: 2px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: var(--surface-2); cursor: pointer; }
+.fields .whole { grid-column: 1 / -1; }
 .range, .stack { display: grid; gap: 4px; font-size: 14px; color: var(--fg-2); margin-bottom: 10px; }
 .stack input { width: 100%; }
 .file { display: grid; gap: 6px; font-size: 14px; color: var(--fg-2); }
