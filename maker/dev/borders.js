@@ -19,7 +19,7 @@ const PLACES = {
     "Arabia": "SAU YEM OMN ARE QAT BHR KWT",
     "Caucasus": "GEO ARM AZE",
     "Central Asia": "KAZ UZB TKM KGZ TJK AFG MNG",
-    "South Asia": "IND PAK BGD NPL BTN LKA MDV IOT KAS",
+    "South Asia": "IND PAK BGD NPL BTN LKA MDV IOT",
     "East Asia": "CHN JPN KOR PRK TWN HKG MAC",
     "Indochina": "THA VNM LAO KHM MMR",
     "Malay Archipelago": "MYS IDN PHL SGP BRN TLS PGA IOA",
@@ -50,7 +50,7 @@ const PLACES = {
   },
 };
 const placeOf = new Map(Object.entries(PLACES).flatMap(([continent, parts]) => Object.entries(parts).flatMap(([part, codes]) => codes.split(" ").map((c) => [c, [continent, part]]))));
-const RECOGNISED = { CYN: "CYP", SOL: "SOM", KAB: "KAZ", USG: "CUB" };
+const RECOGNISED = { CYN: "CYP", SOL: "SOM", KAB: "KAZ", USG: "CUB", KAS: "IND" };
 const NAMES = {
   SRB: "Serbia", TZA: "Tanzania", BHS: "Bahamas", MKD: "North Macedonia", SWZ: "Eswatini", SDS: "South Sudan", TLS: "Timor-Leste", CZE: "Czechia",
   USA: "United States", PSX: "Palestine", HKG: "Hong Kong", MAC: "Macau", COG: "Republic of the Congo", COD: "DR Congo", GNB: "Guinea-Bissau", ALD: "Åland",
@@ -108,7 +108,7 @@ for (const { properties: p, geometry } of read(regionFile)) {
   const main = sample(polygons[0].rings[0]);
   polygons = polygons.filter((s) => s.km2 > polygons[0].km2 * 0.1 || gap(main, sample(s.rings[0], 6)) < 300);
   const group = /^(ESP|GBR|FRA|ITA|SVN|USA|JPN|CHN|IND|RUS|LVA|MKD|VNM|AZE|KOS|HUN|IRL|SRB|PRT|BFA|LKA|UGA|SDN|THA)$/.test(code) ? p.region ?? "" : "";
-  const name = p.name.replace("Maga Buryatdan", "Magadan").replace(/ \[prefecture\]$/, "").replaceAll("`", "'");
+  const name = (p.adm0_a3 === "KAS" ? "Siachen Glacier" : p.name).replace("Maga Buryatdan", "Magadan").replace(/ \[prefecture\]$/, "").replaceAll("`", "'");
   if (!countries.has(code)) countries.set(code, { name: NAMES[code] ?? p.admin, regions: [] });
   countries.get(code).regions.push({ name: code === "UKR" ? ukrainian(name) : name, group, polygons, km2: polygons.reduce((s, x) => s + x.km2, 0), sample: polygons.slice(0, 4).flatMap((s) => sample(s.rings[0], 24)) });
 }

@@ -49,6 +49,7 @@ function summary() {
   const names = chosen.length > 6 ? `${chosen.slice(0, 5).map((c) => c.name).join(", ")} and ${chosen.length - 5} more` : chosen.map((c) => c.name).join(", ");
   $("chosen").textContent = chosen.length ? `${names}. ${parts}, ${regions} ${regions === 1 ? "region" : "regions"}.` : "Nothing chosen yet.";
   $("clearCountries").disabled = !chosen.length;
+  $("newJoinRow").hidden = mode === "regions";
   const slow = mode === "regions" && regions > 300;
   $("modeNote").textContent = { fitted: "Joins the smallest regions within a country and splits the largest, until the number fits. With many small islands or countries it can end up a little lower.", regions: slow ? `${regions} territories: the editor may slow down past 300${regions > MOST_REGIONS ? `, and stops at ${MOST_REGIONS}. Choose fewer countries, or another way to divide them.` : "."}` : "Small regions may lack room for their army number. The Check step lists them, so you can merge them.", countries: "Each country is one territory. The smallest are drawn larger than they are, or left out if there's no room." }[mode];
 }
@@ -123,5 +124,5 @@ export function chosenBorders() {
   const mode = $("newMode").value;
   const regions = countRegions(borders.countries.filter((c) => picked.has(c.code)));
   if (mode === "regions" && regions > MOST_REGIONS) throw new Error(`That's ${regions} regions. Choose fewer countries, or fit the regions to a number.`);
-  return [borders, { codes: [...picked], mode, territories: Number($("newCount").value), context: $("newContext").checked }];
+  return [borders, { codes: [...picked], mode, territories: Number($("newCount").value), context: $("newContext").checked, join: $("newJoin").checked }];
 }

@@ -421,3 +421,21 @@ test("a map across the date line stays in one piece, and the world fits", () => 
   assert.ok(world.made.count > 130);
   assert.deepEqual(world.found.filter((x) => x.level === "rule").map((x) => x.text), []);
 });
+
+test("small countries join a neighbour only when asked", () => {
+  const options = { codes: ["BEL", "LUX", "NLD", "FRA", "DEU", "CHE", "LIE", "AUT", "ITA", "SMR", "GBR"], mode: "countries" };
+  const apart = real(options), joined = real({ ...options, join: true });
+  assert.ok(idOf(apart.made, "Luxembourg") && idOf(apart.made, "Belgium"));
+  const names = Object.values(joined.made.names);
+  assert.ok(names.includes("Belgium and Luxembourg") && names.includes("Italy and San Marino") && names.includes("United Kingdom"));
+  assert.equal(names.length, 8);
+  assert.deepEqual(joined.found.filter((x) => x.level === "rule" && !/at least 20/.test(x.text)).map((x) => x.text), []);
+});
+
+test("joining countries lets a fitted map go below the number of countries", () => {
+  const options = { codes: borders.countries.filter((c) => c.continent === "Africa" && c.km2 > 1500).map((c) => c.code), mode: "fitted", territories: 35 };
+  assert.ok(real(options).made.count > 45);
+  const { made, found } = real({ ...options, join: true });
+  assert.equal(made.count, 35);
+  assert.deepEqual(found.filter((x) => x.level === "rule").map((x) => x.text), []);
+});

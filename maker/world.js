@@ -170,7 +170,8 @@ function joinRegions(grid, land, territories) {
 function splitLargest(grid, land, territories, rand) {
   const { cells } = grid;
   const { area } = census(grid);
-  const shares = new Map([...area.keys()].map((id) => [id, 1]));
+  const shares = new Map([...area.keys()].filter((id) => !land.get(id).also).map((id) => [id, 1]));
+  if (!shares.size) return;
   for (let left = territories - area.size; left > 0; left--) {
     const id = [...shares.keys()].reduce((a, b) => (area.get(b) / shares.get(b) > area.get(a) / shares.get(a) ? b : a));
     if (area.get(id) / (shares.get(id) + 1) < 280) break;
@@ -181,6 +182,48 @@ function splitLargest(grid, land, territories, rand) {
   for (let i = 0; i < cells.length; i++) parts.get(cells[i])?.push(i);
   let top = Math.max(...land.keys());
   for (const [id, n] of split) for (const m of divide(grid, parts.get(id), n, () => ++top, rand)) land.set(m, { ...land.get(id), from: land.get(id).from ?? id });
+}
+
+// Joins countries that are one small territory to each other, or else to the neighbour with the longest shared border.
+function joinCountries(grid, land, typical, most) {
+  const { w, cells } = grid;
+  const { area } = census(grid), spots = centres(grid);
+  const homes = new Map(), totals = new Map();
+  for (const [id, n] of area) {
+    const { country } = land.get(id);
+    homes.set(country, [...(homes.get(country) ?? []), id]);
+    totals.set(country, (totals.get(country) ?? 0) + n);
+  }
+  const sizes = [...totals.values()].sort((a, b) => a - b);
+  const limit = Math.min(typical, sizes[sizes.length >> 1]) / 4;
+  const borders = new Map([...area.keys()].map((id) => [id, new Map()]));
+  const meet = (a, b, n) => borders.get(a).set(b, (borders.get(a).get(b) ?? 0) + n);
+  const pair = (a, b) => a !== b && isTerritory(a) && isTerritory(b) && (meet(a, b, 1), meet(b, a, 1));
+  for (let i = 0; i < cells.length; i++) {
+    if (i % w < w - 1) pair(cells[i], cells[i + 1]);
+    if (i + w < cells.length) pair(cells[i], cells[i + w]);
+  }
+  const single = new Set([...homes.values()].filter((ids) => ids.length === 1).map(([id]) => id));
+  const to = new Map();
+  for (;;) {
+    const tiny = [...single].filter((id) => area.size > most || area.get(id) < limit || spots.get(id).room * CELL < ROOM + 0.5).sort((a, b) => area.get(a) - area.get(b));
+    const small = tiny.find((id) => borders.get(id).size);
+    if (small === undefined) break;
+    const home = tiny.find((id) => borders.get(small).has(id)) ?? [...borders.get(small)].sort((a, b) => b[1] - a[1])[0][0];
+    const { name, also = [] } = land.get(small);
+    land.set(home, { ...land.get(home), also: [...(land.get(home).also ?? []), name, ...also] });
+    for (const [id, n] of borders.get(small)) {
+      borders.get(id).delete(small);
+      if (id !== home) meet(id, home, n), meet(home, id, n);
+    }
+    area.set(home, area.get(home) + area.get(small));
+    spots.set(home, { room: Math.hypot(spots.get(home).room, spots.get(small).room) });
+    area.delete(small);
+    single.delete(small);
+    to.set(small, home);
+  }
+  const last = (id) => (to.has(id) ? last(to.get(id)) : id);
+  if (to.size) for (let i = 0; i < cells.length; i++) if (to.has(cells[i])) cells[i] = last(cells[i]);
 }
 
 function nameParts(grid, land) {
@@ -218,6 +261,7 @@ function makeRoom(grid, land) {
         ?? mates.sort((a, b) => Math.hypot(spots.get(a).x - spot.x, spots.get(a).y - spot.y) - Math.hypot(spots.get(b).x - spot.x, spots.get(b).y - spot.y))[0];
       if (home !== undefined) {
         for (let i = 0; i < cells.length; i++) if (cells[i] === id) cells[i] = home;
+        if (land.get(id).also) land.set(home, { ...land.get(home), also: [...(land.get(home).also ?? []), ...land.get(id).also] });
         gone.add(id);
         continue;
       }
@@ -315,7 +359,7 @@ function farBits(outlines) {
 
 export const countRegions = (chosen) => chosen.reduce((s, c) => s + c.regions.length, 0);
 
-export function fromBorders(borders, { codes, mode, territories = 100, context = true, size = 1.4e6 }, rand = Math.random) {
+export function fromBorders(borders, { codes, mode, territories = 100, context = true, join = false, size = 1.4e6 }, rand = Math.random) {
   const wanted = new Set(codes);
   const chosen = borders.countries.filter((c) => wanted.has(c.code));
   const project = projection(chosen);
@@ -350,6 +394,7 @@ export function fromBorders(borders, { codes, mode, territories = 100, context =
   if (mode !== "regions") {
     for (let round = 0; round < 5; round++) {
       if (mode === "fitted") splitLargest(grid, land, territories, rand);
+      if (join && !round) joinCountries(grid, land, typical, mode === "fitted" ? territories : Infinity);
       makeRoom(grid, land);
       if (mode !== "fitted" || census(grid).area.size >= territories) break;
     }
@@ -370,8 +415,10 @@ export function fromBorders(borders, { codes, mode, territories = 100, context =
   const names = {}, taken = new Set();
   const often = new Map();
   for (const { name } of byNumber.values()) often.set(name.toLowerCase(), (often.get(name.toLowerCase()) ?? 0) + 1);
-  for (const [id, { name, country }] of byNumber) {
-    const full = often.get(name.toLowerCase()) > 1 && chosen.length > 1 ? `${name} (${shortName(country)})` : name;
+  for (const [id, { name, country, also = [] }] of byNumber) {
+    const own = often.get(name.toLowerCase()) > 1 && chosen.length > 1 ? `${name} (${shortName(country)})` : name;
+    const all = [own, ...new Set(also)];
+    const full = listed(all.length > 4 ? [...all.slice(0, 3), `${all.length - 3} more`] : all);
     let title = full;
     for (let k = 2; taken.has(title.toLowerCase()); k++) title = `${full} ${k}`;
     taken.add(title.toLowerCase());

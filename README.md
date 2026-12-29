@@ -233,7 +233,10 @@ details to a new drawing by number.
   others from their country and the largest are split. Both projections used keep areas true. Bonuses
   follow countries, and are named after them, their parts or their largest region. A country too small
   for its army number is drawn larger, or left out if there's no room; fitted maps also leave out tiny
-  regions so far off that they'd shrink the rest.
+  regions so far off that they'd shrink the rest. **Join small neighbouring countries** (off by default)
+  instead joins countries that are too small, or under a quarter of the usual size, to each other, or
+  else to the one with the longest shared border, and names the territory after them. In fitted maps it goes on until the number
+  fits.
 - **Suggest bonuses** groups neighbouring territories that have no bonus. The suggested income is the
   number of territories minus 1, or minus 2 from 6 territories up when at most 2 need defending, after
   the table in war.app's [wiki](https://war.app/wiki/Map_Making_Details).
@@ -256,8 +259,8 @@ details to a new drawing by number.
 The borders are in `maker/borders.js`, which only loads when Real borders is chosen. It's made from
 [Natural Earth](https://www.naturalearthdata.com/) (public domain), simplified so that neighbours still
 share their lines. Natural Earth shows who controls an area; `maker/dev/borders.js` puts Crimea in
-Ukraine, Northern Cyprus in Cyprus, Somaliland in Somalia, Baikonur in Kazakhstan and Guantanamo Bay in
-Cuba. It also splits Russia at the Urals and lists far-off parts such as Alaska on their own. To make it
+Ukraine, Northern Cyprus in Cyprus, Somaliland in Somalia, Baikonur in Kazakhstan, Guantanamo Bay in
+Cuba and the Siachen Glacier in India. It also splits Russia at the Urals and lists far-off parts such as Alaska on their own. To make it
 again, download `ne_10m_admin_1_states_provinces.geojson` and `ne_10m_lakes.geojson` from
 [natural-earth-vector](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson), then:
 
