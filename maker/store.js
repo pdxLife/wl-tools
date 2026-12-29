@@ -7,7 +7,7 @@ export function newProject({ name = "", width = 1200, height = 900 } = {}) {
   return {
     id: crypto.randomUUID(), name, size: [width, height], grid: createGrid(width, height), nextId: 1,
     names: {}, bonuses: [], links: [], sea: "#a9c7e0", land: "#8d9486",
-    showTitle: true, titleAt: null, showNames: true,
+    showTitle: true, titleAt: null, showNames: true, exported: false,
   };
 }
 
@@ -61,7 +61,7 @@ export function parse(data) {
     name: text(data.name, "the map name is wrong"), size: [width, height], grid,
     nextId: Number.isInteger(data.nextId) ? Math.max(top + 1, data.nextId) : top + 1,
     names, bonuses, links, sea: color(data.sea), land: color(data.land),
-    showTitle: data.showTitle !== false, titleAt: spot(data.titleAt), showNames: data.showNames !== false,
+    showTitle: data.showTitle !== false, titleAt: spot(data.titleAt), showNames: data.showNames !== false, exported: data.exported !== false,
   };
 }
 

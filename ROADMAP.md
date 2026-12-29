@@ -87,11 +87,12 @@ Making war.app maps without drawing software (`maker/`), one pull request per st
       in the designer finds its box by name.
 - [x] A button in the userscript (3.91.0) that sends the details file to war.app from its map
       designer, and the page in the menus and the index.
-- [ ] Generated maps: choose the shape of the land and the number of territories, then edit.
+- [x] Generated maps: choose the shape of the land and the number of territories, then edit.
 - [ ] Real-world borders: countries and their first-level regions from Natural Earth (public domain),
       kept in the repo so the page still makes no network requests.
 
 ## Not planned
 
+- Symmetrical generated maps: strategic maps are asymmetrical.
 - Learning an opponent's habits from past games: it would need game histories from war.app's API,
   which needs a member's token, and the pages make no network requests.

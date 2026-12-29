@@ -2,6 +2,7 @@ import { bonusColor, suggestGroups, suggestValue } from "./bonuses.js";
 import { check } from "./checks.js";
 import { BOX, connectionLines, inkOn, measure, nameOf, nextTo, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
 import { CELL, LAND, SEA, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, replaceAll } from "./grid.js";
+import { generate, mostTerritories } from "./generate.js";
 import { letter } from "./lettering.js";
 import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
@@ -58,7 +59,7 @@ function html(name, props = {}, ...children) {
 }
 
 const meta = () => {
-  const { grid, id, nextId, ...rest } = P;
+  const { grid, id, nextId, exported, ...rest } = P;
   return JSON.stringify(rest);
 };
 const newId = () => P.nextId++;
@@ -626,6 +627,26 @@ function setupPointer() {
 
 const unusedCells = () => [...P.grid.cells.keys()].filter((i) => P.grid.cells[i] === LAND);
 
+// War.app matches a new drawing to the map's details by territory number, so once a map has been exported its numbers
+// aren't given out again.
+function generateInto(options) {
+  const made = generate({ width: P.size[0], height: P.size[1], ...options });
+  const first = P.exported && P.nextId + made.count < LAND ? P.nextId - 1 : 0;
+  P.grid.cells = made.cells.map((v) => (isTerritory(v) ? v + first : v));
+  P.nextId = Math.max(P.nextId, first + made.count + 1);
+  P.names = Object.fromEntries(Object.entries(made.names).map(([id, name]) => [Number(id) + first, name]));
+  P.links = made.links.map((l) => l.map((id) => id + first));
+  P.name ||= made.title;
+  P.titleAt = null;
+  P.bonuses = [];
+  for (const { name, ids } of made.bonuses) {
+    const id = addBonus(ids.map((v) => v + first));
+    P.bonuses.find((b) => b.id === id).name = name;
+  }
+}
+
+const generatorOptions = (kind, count, continents) => ({ kind: $(kind).value, territories: Number($(count).value), continents: Number($(continents).value) });
+
 function setupPanels() {
   $("steps").addEventListener("click", (e) => {
     const b = e.target.closest("button");
@@ -643,6 +664,12 @@ function setupPanels() {
   $("zoomIn").onclick = () => zoom(1.5);
   $("zoomOut").onclick = () => zoom(1 / 1.5);
   $("zoomReset").onclick = fit;
+
+  $("generateForm").onsubmit = (e) => {
+    e.preventDefault();
+    change(() => generateInto(generatorOptions("kind", "count", "continents")), { cells: true });
+  };
+  $("kind").onchange = showGenerator;
 
   $("allLand").onclick = () => change(() => replaceAll(P.grid, SEA, LAND), { cells: true });
   $("seaColor").onchange = (e) => change(() => (P.sea = e.target.value));
@@ -739,8 +766,8 @@ function setupPanels() {
     for (const b of P.bonuses) b.box = b.nameAt = null;
   });
 
-  $("getSvg").onclick = () => download(toSvg(P, shape, boxes, words.words), "svg", "image/svg+xml");
-  $("getDetails").onclick = () => download(JSON.stringify(toDetails(P, shape), null, 1), "details.json", "application/json");
+  $("getSvg").onclick = () => exportAs(toSvg(P, shape, boxes, words.words), "svg", "image/svg+xml");
+  $("getDetails").onclick = () => exportAs(JSON.stringify(toDetails(P, shape), null, 1), "details.json", "application/json");
   $("saveFile").onclick = () => download(JSON.stringify(serialize(P)), "project.json", "application/json");
   $("mapName").onchange = (e) => change(() => (P.name = e.target.value.trim()));
 }
@@ -770,6 +797,12 @@ function setupKeys() {
   });
   document.addEventListener("keyup", (e) => e.key === " " && (space = false));
   window.addEventListener("blur", () => (space = false));
+}
+
+function exportAs(...file) {
+  P.exported = true;
+  save();
+  download(...file);
 }
 
 function download(text, ending, type) {
@@ -824,6 +857,8 @@ async function open(project, image) {
   $("start").hidden = $("lede").hidden = true;
   $("editor").hidden = false;
   $("saved").textContent = "Saved in this browser.";
+  showGenerator();
+  $("count").value = Math.min($("count").value, $("count").max);
   fit();
   shapeNow();
   setStep("land");
@@ -893,12 +928,35 @@ function showStart() {
   window.scrollTo({ top: 0 });
 }
 
+function showGenerator() {
+  $("continentsRow").hidden = $("kind").value !== "continents";
+  limitCount($("count"), P.size, $("kind").value);
+}
+
+function limitCount(input, [width, height], kind) {
+  input.max = mostTerritories(width, height, kind);
+}
+
+function showStartFields() {
+  const how = $("newStart").value;
+  for (const e of document.querySelectorAll("[data-start]")) e.hidden = e.dataset.start !== how;
+  $("newContinentsRow").hidden = how !== "generated" || $("newKind").value !== "continents";
+  limitCount($("newCount"), $("newSize").value.split("x").map(Number), $("newKind").value);
+}
+
 function setupProjects() {
   $("showStart").onclick = showStart;
+  $("newStart").onchange = $("newKind").onchange = showStartFields;
+  $("newSize").onchange = () => {
+    $("newCount").value = { "1000x750": 40, "1400x1000": 100, "2000x1500": 200 }[$("newSize").value];
+    showStartFields();
+  };
+  showStartFields();
   $("newForm").onsubmit = async (e) => {
     e.preventDefault();
     let [width, height] = $("newSize").value.split("x").map(Number), image = null;
-    const file = $("newPicture").files[0];
+    const generated = $("newStart").value === "generated";
+    const file = !generated && $("newPicture").files[0];
     if (file) {
       try {
         const { url, w, h } = await readPicture(file);
@@ -911,8 +969,17 @@ function setupProjects() {
     }
     const project = newProject({ name: $("newName").value.trim(), width, height });
     await open(project, image);
+    if (generated) {
+      for (const [to, from] of [["kind", "newKind"], ["count", "newCount"], ["continents", "newContinents"]]) $(to).value = $(from).value;
+      showGenerator();
+      generateInto(generatorOptions("kind", "count", "continents"));
+      shape = null;
+      updateValues();
+      refresh();
+    }
     save();
     $("newForm").reset();
+    showStartFields();
   };
   $("openFile").onchange = async (e) => {
     const file = e.target.files[0];

@@ -201,7 +201,7 @@ export function cut(grid, points, newId, { reach = 8, smallest = 10 } = {}) {
   return made;
 }
 
-function noise(w, h, rand, step) {
+export function noise(w, h, rand, step) {
   const gw = Math.ceil(w / step) + 2, gh = Math.ceil(h / step) + 2;
   const knots = Float32Array.from({ length: gw * gh }, rand);
   const ease = (t) => t * t * (3 - 2 * t);
