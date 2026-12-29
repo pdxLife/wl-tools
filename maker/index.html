@@ -68,6 +68,11 @@
           </div>
           <p class="picked"><span id="chosen" role="status"></span> <button type="button" class="link-btn" id="clearCountries">Clear</button></p>
           <p class="small" id="modeNote"></p>
+          <fieldset class="wastes" id="wasteBox" hidden>
+            <legend>Wastelands</legend>
+            <p class="small">Mountains and deserts nobody can cross. Each becomes a wall along the middle of its area, and what lies under it isn't playable. With one pass, a single connection leads over it. Any part of the map that would be cut off completely gets a connection too.</p>
+            <ul class="country-list" id="wasteList"></ul>
+          </fieldset>
           <label class="check" id="newJoinRow"><input type="checkbox" id="newJoin"> Join small neighbouring countries, such as Luxembourg to Belgium</label>
           <label class="check"><input type="checkbox" id="newContext" checked> Show the countries around them as unused land</label>
           <p class="small">You get a whole map with real names, connections over water and bonuses. Borders are simplified, come from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> and aren't a political statement. Crimea is part of Ukraine here; elsewhere the data mostly shows who controls an area.</p>
@@ -107,6 +112,7 @@
           <rect id="sea" x="0" y="0"/>
           <image id="picture" x="0" y="0" preserveAspectRatio="none"/>
           <path id="unused" fill-rule="evenodd"/>
+          <path id="wasteland" fill-rule="evenodd"/>
           <g id="lands"></g>
           <g id="links"></g>
           <g id="words"></g>
@@ -128,6 +134,7 @@
         <div class="fields">
           <label>Sea <input type="color" id="seaColor"></label>
           <label>Unused land <input type="color" id="landColor"></label>
+          <label>Wasteland <input type="color" id="wasteColor"></label>
         </div>
       </section>
 
@@ -176,7 +183,7 @@
           <label>Split into <input type="number" id="splitInto" min="2" max="30" value="2"></label>
           <button class="btn">Split</button>
         </form>
-        <div class="row-actions"><button type="button" class="btn" id="makeUnused">Make it unused land</button></div>
+        <div class="row-actions"><button type="button" class="btn" id="makeUnused">Make it unused land</button><button type="button" class="btn" id="makeWaste">Make it wasteland</button></div>
       </section>
 
       <section class="card" data-panel="territories">
@@ -186,7 +193,7 @@
       </section>
 
       <section class="card" data-panel="connections">
-        <div class="card-head"><h2>Over water</h2><span class="small" id="linkCount"></span></div>
+        <div class="card-head"><h2>Over water and wasteland</h2><span class="small" id="linkCount"></span></div>
         <ul class="note-list" id="linkList"></ul>
       </section>
 

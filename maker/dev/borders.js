@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-const [regionFile, lakeFile] = process.argv.slice(2);
+const [regionFile, lakeFile, wasteFile] = process.argv.slice(2);
 const read = (file) => JSON.parse(readFileSync(file, "utf8")).features;
 
 const PLACES = {
@@ -68,6 +68,12 @@ const PARTS = {
   "St. Eustatius, Saba": ["Saba and Sint Eustatius", "", "Caribbean"],
   "Canary Is.": ["Canary Islands", "", "North Africa"],
   "Hawaii": ["Hawaii", "", "Polynesia"],
+};
+const INNER = /^(Cordillera (Occidental|Oriental|Real|Blanca)|Punjab|Caatinga|Libyan Desert|Calabria|Hardangervidda|Vatnajökull|Saharan Atlas|Moyen Atlas|High Atlas|Tell Atlas|Trarza|Akchâr|Big Bend|Pacific Coast Ranges|Great Salt Lake Desert|Danakil Desert|Mogollon Rim|Jabal .*)$/;
+const WASTE_NAMES = {
+  "Appennino Ligure": "Apennines", "Ahag": "Hoggar Mountains", "Serra da Mantiquiera": "Serra da Mantiqueira", "Böhmerwald": "Bohemian Forest", "Cruach nam Miseag": "Grampian Mountains",
+  "Southern Alps/Kā Tiritiri o te Moana": "Southern Alps", "Columbia Kootenay Mountain": "Columbia Mountains", "Central Highlands": "Vietnamese Central Highlands", "Kyzyl Kum": "Kyzylkum Desert",
+  "Chaine des Mongos": "Bongo Massif", "Crystal Mountain": "Crystal Mountains",
 };
 const FAR = 500, KM = 111.32;
 
@@ -218,6 +224,23 @@ const lakeArcs = lakes.flatMap((rings) => rings.filter((ring) => area(ring) > 60
   return arcs.length - 1;
 });
 
+const wastes = new Map();
+for (const { properties: p, geometry } of read(wasteFile)) {
+  const kind = { "Range/mtn": "mountains", Desert: "desert" }[p.FEATURECLA], title = p.NAME_EN || p.NAME;
+  if (!kind || p.REGION === "Antarctica" || p.SCALERANK > 5 || INNER.test(title)) continue;
+  const name = WASTE_NAMES[title] ?? title.replace(/ (mountains|hills)$/, (w) => ` ${w[1].toUpperCase()}${w.slice(2)}`);
+  const place = `${name} ${p.REGION}`;
+  if (!wastes.has(place)) wastes.set(place, { name, kind, outlines: [] });
+  wastes.get(place).outlines.push(...parts(geometry).map(([ring]) => clean(ring)).filter((ring) => ring.length > 2));
+}
+const wasteList = [...wastes.values()].map(({ name, kind, outlines }) => {
+  const total = outlines.reduce((s, ring) => s + area(ring), 0);
+  return [name, kind, Math.round(total), outlines.filter((ring) => area(ring) > total * 0.1)];
+}).filter(([, , total]) => total > 8000).sort((a, b) => a[0].localeCompare(b[0], "en")).map(([name, kind, total, outlines]) => [name, kind, total, outlines.map((ring) => {
+  arcs.push(simplify([...ring, ring[0]], Math.min(6, Math.sqrt(total) / 60)));
+  return arcs.length - 1;
+})]);
+
 const bytes = [];
 const put = (n) => {
   n = n < 0 ? -n * 2 - 1 : n * 2;
@@ -232,5 +255,6 @@ for (const arc of arcs) {
 console.log(`// Made by maker/dev/borders.js from Natural Earth (naturalearthdata.com), public domain. Don't edit by hand.
 export const COUNTRIES = ${JSON.stringify(list).replaceAll('],["', '],\n["').replaceAll('\n["', "\n[\"")};
 export const LAKES = ${JSON.stringify(lakeArcs)};
+export const WASTES = ${JSON.stringify(wasteList).replaceAll('],["', '],\n["')};
 export const ARCS = "${Buffer.from(bytes).toString("base64")}";`);
-console.error(`${units.length} countries and parts, ${list.reduce((s, u) => s + u[5].length, 0)} regions, ${arcs.length} arcs, ${arcs.reduce((s, a) => s + a.length, 0)} points`);
+console.error(`${units.length} countries and parts, ${list.reduce((s, u) => s + u[5].length, 0)} regions, ${arcs.length} arcs, ${wasteList.length} wastelands, ${arcs.reduce((s, a) => s + a.length, 0)} points`);

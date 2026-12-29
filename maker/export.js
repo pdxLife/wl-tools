@@ -1,6 +1,6 @@
 import { nearest } from "../map/links.js";
 import { neighbours } from "./bonuses.js";
-import { CELL, LAND, census, centres, isTerritory } from "./grid.js";
+import { CELL, LAND, WASTE, census, centres, isTerritory } from "./grid.js";
 import { pathOf, trace } from "./trace.js";
 
 export const BOX = 16;
@@ -139,7 +139,9 @@ export function toSvg(project, shape, boxes, words) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
     `<rect x="0" y="0" width="${width}" height="${height}" fill="${project.sea}"/>`,
   ];
-  if (shape.outlines.has(LAND)) out.push(`<path d="${pathOf(shape.outlines.get(LAND))}" fill="${project.land}" fill-rule="evenodd"/>`);
+  for (const [value, color] of [[LAND, project.land], [WASTE, project.waste]]) {
+    if (shape.outlines.has(value)) out.push(`<path d="${pathOf(shape.outlines.get(value))}" fill="${color}" fill-rule="evenodd"/>`);
+  }
   for (const { ends: [x1, y1, x2, y2] } of connectionLines(project, shape)) {
     out.push(`<path d="M${x1} ${y1}L${x2} ${y2}" fill="none" stroke="${LINE}" stroke-width="2" stroke-linejoin="round"/>`);
   }

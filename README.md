@@ -237,6 +237,11 @@ details to a new drawing by number.
   instead joins countries that are too small, or under a quarter of the usual size, to each other, or
   else to the one with the longest shared border, and names the territory after them. In fitted maps it goes on until the number
   fits.
+- **Wastelands** (`maker/wastes.js`) are mountains and deserts nobody can cross, off until the map's creator
+  ticks them. A whole range would swallow the countries in it, so each becomes a wall along the middle of
+  its area. **One pass** adds a single connection over it, **Closed** none; a part of the map that would be
+  cut off completely still gets one. Land cut off by a wall becomes a territory of its own, or wasteland if
+  it's small. On any map, **Paint wasteland** draws them by hand and **Connect** adds or removes a pass.
 - **Suggest bonuses** groups neighbouring territories that have no bonus. The suggested income is the
   number of territories minus 1, or minus 2 from 6 territories up when at most 2 need defending, after
   the table in war.app's [wiki](https://war.app/wiki/Map_Making_Details).
@@ -261,11 +266,12 @@ The borders are in `maker/borders.js`, which only loads when Real borders is cho
 share their lines. Natural Earth shows who controls an area; `maker/dev/borders.js` puts Crimea in
 Ukraine, Northern Cyprus in Cyprus, Somaliland in Somalia, Baikonur in Kazakhstan, Guantanamo Bay in
 Cuba and the Siachen Glacier in India. It also splits Russia at the Urals and lists far-off parts such as Alaska on their own. To make it
-again, download `ne_10m_admin_1_states_provinces.geojson` and `ne_10m_lakes.geojson` from
+again, download `ne_10m_admin_1_states_provinces.geojson`, `ne_10m_lakes.geojson` and
+`ne_10m_geography_regions_polys.geojson` (mountains and deserts) from
 [natural-earth-vector](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson), then:
 
 ```bash
-node maker/dev/borders.js <regions.geojson> <lakes.geojson> > maker/borders.js
+node maker/dev/borders.js <regions.geojson> <lakes.geojson> <areas.geojson> > maker/borders.js
 ```
 
 Maps are saved in the browser (IndexedDB, `wl-tools-maker`) with no expiry, and can be saved and

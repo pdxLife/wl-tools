@@ -2,7 +2,7 @@ import { nearest } from "../map/links.js";
 import { neighbours, suggestGroups } from "./bonuses.js";
 import { ROOM } from "./checks.js";
 import { measure } from "./export.js";
-import { CELL, LAND, SEA, absorbSpecks, census, centres, createGrid, divide, eachNear, isTerritory, lineCells, noise, patches, random, replaceAll } from "./grid.js";
+import { CELL, LAND, SEA, WASTE, absorbSpecks, census, centres, createGrid, divide, eachNear, isTerritory, lineCells, noise, patches, random, replaceAll } from "./grid.js";
 import { STYLE_COUNT, namer } from "./names.js";
 
 export const SHAPES = { continent: 0.46, continents: 0.42, islands: 0.34, sea: 0.44 };
@@ -184,7 +184,7 @@ function landmasses(ids, next) {
   return { of, list };
 }
 
-function hops(next, from, to, limit) {
+export function hops(next, from, to, limit) {
   let seen = new Set([from]), edge = [from];
   for (let d = 1; d <= limit; d++) {
     edge = edge.flatMap((id) => [...next.get(id)]).filter((id) => !seen.has(id) && seen.add(id));
@@ -196,7 +196,7 @@ function hops(next, from, to, limit) {
 const side = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
 const cross = (a, b) => side(a.from, a.to, b.from) !== side(a.from, a.to, b.to) && side(b.from, b.to, a.from) !== side(b.from, b.to, a.to);
 
-export function waterLinks(grid, shape) {
+export function waterLinks(grid, shape, passes = []) {
   const { ids, outlines, touching } = shape;
   const { cells } = grid;
   const width = grid.w * CELL;
@@ -229,7 +229,7 @@ export function waterLinks(grid, shape) {
       const line = nearest(points.get(a), points.get(b));
       if (line.gap > reach) continue;
       const under = [...lineCells(grid, [line.from, line.to].map((p) => p.map((v) => v / CELL)))].map((i) => cells[i]).filter((v) => v !== a && v !== b);
-      if (!under.some(isTerritory) && (overLand || under.filter((v) => v === LAND).length < 4)) found.push({ a, b, ...line });
+      if (!under.some(isTerritory) && (overLand || under.filter((v) => v === LAND || v === WASTE).length < 4)) found.push({ a, b, ...line });
     }
     return found.sort((p, q) => p.gap - q.gap);
   };
@@ -251,6 +251,11 @@ export function waterLinks(grid, shape) {
       group.forEach((g, k) => g === q && (group[k] = p));
     }
   };
+  for (const line of passes) {
+    const [p, q] = [group[of.get(line.a)], group[of.get(line.b)]];
+    add(line);
+    group.forEach((g, k) => g === q && (group[k] = p));
+  }
   const reach = width * 0.24 * Math.min(1, 300 / ids.length);
   const between = lines(pairs(shore, reach, (a, b) => of.get(a) !== of.get(b)), reach);
   join(between);

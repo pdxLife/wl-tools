@@ -45,7 +45,7 @@ export function check(project, shape, { boxes, words, bytes }) {
   }
   regions.sort((a, b) => b.length - a.length);
   const cutOff = regions.slice(1).filter((r) => r.length > 1).flat();
-  if (cutOff.length) advice("cut-off", "connections", `${cutOff.length} territories can't be reached from the rest of the map. Connect them over water.`, cutOff);
+  if (cutOff.length) advice("cut-off", "connections", `${cutOff.length} territories can't be reached from the rest of the map. Connect them over water or wasteland.`, cutOff);
 
   const bonuses = project.bonuses.filter((b) => b.ids.length);
   if (!bonuses.length && ids.length) rule("no-bonus", "bonuses", "The map has no bonuses yet.");

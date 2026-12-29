@@ -109,6 +109,11 @@ input[type="range"] { accent-color: var(--accent); }
 .picker-side { margin-top: 12px; }
 .country-list { list-style: none; margin: 0; padding: 4px 8px; height: 168px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; align-content: start; }
 .country-list label { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: 14px; cursor: pointer; }
+.wastes { border: 0; margin: 12px 0; padding: 0; }
+.wastes legend { padding: 0; font-size: 14px; font-weight: 600; }
+.wastes .country-list { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); height: auto; max-height: 168px; }
+.wastes li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.wastes li select { width: auto; padding: 2px 6px; font-size: 13px; }
 .picked { font-size: 14px; margin: 10px 0 4px; }
 
 @media (max-width: 960px) {
