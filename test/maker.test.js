@@ -1,0 +1,292 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { suggestGroups, suggestValue } from "../maker/bonuses.js";
+import { check } from "../maker/checks.js";
+import { linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
+import { CELL, LAND, SEA, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, random } from "../maker/grid.js";
+import { newProject, parse, serialize } from "../maker/store.js";
+import { rasterize, trace } from "../maker/trace.js";
+
+const rect = (grid, x0, y0, x1, y1, value) => {
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) grid.cells[y * grid.w + x] = value;
+};
+const counter = (from = 1) => () => from++;
+const area = (grid, value) => [...grid.cells.keys()].filter((i) => grid.cells[i] === value);
+
+function island(n = 40, seed = 5) {
+  const p = newProject({ name: "Test & Isle", width: 1000, height: 800 });
+  paint(p.grid, [[130, 160], [340, 200]], 110, LAND);
+  paint(p.grid, [[40, 360]], 25, LAND);
+  paint(p.grid, [[240, 170]], 20, SEA);
+  divide(p.grid, area(p.grid, LAND), n, () => p.nextId++, random(seed));
+  return p;
+}
+
+function finished() {
+  const p = island();
+  const shape = measure(p);
+  const next = nextTo(p, shape);
+  suggestGroups(shape.ids, next, shape.spots, random(2)).forEach((ids, k) => {
+    p.bonuses.push({ id: k + 1, name: `Zone ${k + 1}`, value: suggestValue(ids, next), auto: true, color: "#336699", ids, box: null, nameAt: null });
+  });
+  for (const id of shape.ids) p.names[id] = `Place ${id}`;
+  return p;
+}
+
+const letter = (text, size) => ({ w: text.length * size * 0.6, h: size, rings: [[[0, 0], [text.length * size * 0.6, 0], [text.length * size * 0.6, size], [0, size]]] });
+function outputs(p) {
+  const shape = measure(p), boxes = placeBoxes(p, shape), words = placeWords(p, shape, boxes, letter);
+  return { shape, boxes, words, svg: toSvg(p, shape, boxes, words.words) };
+}
+const codes = (p) => {
+  const { shape, boxes, words, svg } = outputs(p);
+  return check(p, shape, { boxes, words, bytes: svg.length }).map((x) => x.code);
+};
+
+test("neighbours share the very same border points", () => {
+  const { grid } = island();
+  const outlines = trace(grid, { cell: CELL });
+  const holders = new Map();
+  for (const [id, rings] of outlines) for (const ring of rings) for (const p of ring) {
+    const key = p.join();
+    holders.set(key, (holders.get(key) ?? new Set()).add(id));
+  }
+  for (const [a, b, length] of census(grid).touching) {
+    if (length < 5) continue;
+    const shared = [...holders.values()].filter((s) => s.has(a) && s.has(b)).length;
+    assert.ok(shared >= 2, `${a} and ${b} share ${shared} points`);
+  }
+});
+
+test("outlines drawn back onto the grid match it, holes and islands included", () => {
+  const { grid } = island();
+  let wrong = 0, total = 0;
+  for (const [id, rings] of trace(grid, { cell: CELL })) {
+    const back = rasterize(rings, grid.w, grid.h, CELL);
+    for (let i = 0; i < back.length; i++) {
+      if (grid.cells[i] === id) total++;
+      if ((back[i] === 1) !== (grid.cells[i] === id)) wrong++;
+    }
+  }
+  assert.ok(wrong / total < 0.03, `${wrong} of ${total} cells differ`);
+});
+
+test("a hole and a second island are extra rings of one outline", () => {
+  const grid = createGrid(200, 200);
+  rect(grid, 10, 10, 50, 50, 7);
+  rect(grid, 20, 20, 35, 35, SEA);
+  rect(grid, 70, 70, 80, 80, 7);
+  assert.equal(trace(grid).get(7).length, 3);
+});
+
+test("smoothing keeps the corners of straight-edged land", () => {
+  const grid = createGrid(400, 400);
+  rect(grid, 20, 20, 180, 120, 1);
+  const back = rasterize(trace(grid, { cell: CELL }).get(1), grid.w, grid.h, CELL);
+  assert.ok(16000 - back.reduce((a, b) => a + b, 0) < 12);
+});
+
+test("land along the edge of the map keeps its corners", () => {
+  const grid = createGrid(100, 100);
+  grid.cells.fill(3);
+  assert.deepEqual(new Set(trace(grid, { cell: CELL }).get(3)[0].map(String)), new Set(["0,0", "100,0", "100,100", "0,100"]));
+});
+
+test("divide makes the asked number of territories, each in one piece and of similar size", () => {
+  const p = island(40);
+  const { area: sizes } = census(p.grid);
+  assert.equal(sizes.size, 40);
+  assert.equal(area(p.grid, LAND).length, 0);
+  const sorted = [...sizes.values()].sort((a, b) => a - b);
+  assert.ok(sorted.at(-1) / sorted[20] < 3);
+});
+
+test("a border cuts a territory in two and the larger part keeps its number", () => {
+  const grid = createGrid(200, 200);
+  rect(grid, 10, 10, 90, 60, 4);
+  const made = cut(grid, [[30, 14], [30, 35], [30, 55]], counter(9));
+  assert.deepEqual(made, [9]);
+  const { area: sizes, touching } = census(grid);
+  assert.ok(sizes.get(4) > sizes.get(9));
+  assert.equal(sizes.get(4) + sizes.get(9), 80 * 50);
+  assert.equal(touching.length, 1);
+});
+
+test("a border that doesn't cross changes nothing", () => {
+  const grid = createGrid(200, 200);
+  rect(grid, 10, 10, 90, 90, 4);
+  const start = grid.cells.slice();
+  assert.deepEqual(cut(grid, [[40, 40], [50, 50]], counter(9)), []);
+  assert.deepEqual(grid.cells, start);
+});
+
+test("a closed loop cuts out its inside", () => {
+  const grid = createGrid(200, 200);
+  rect(grid, 5, 5, 95, 95, LAND);
+  const loop = Array.from({ length: 30 }, (_, k) => [50 + 20 * Math.cos((k / 30) * 2 * Math.PI), 50 + 20 * Math.sin((k / 30) * 2 * Math.PI)]);
+  assert.equal(cut(grid, loop, counter()).length, 2);
+  assert.equal(area(grid, LAND).length, 0);
+});
+
+test("specks join the neighbour they touch most, and tiny islands stay", () => {
+  const grid = createGrid(100, 100);
+  rect(grid, 5, 5, 25, 25, 1);
+  rect(grid, 10, 10, 12, 12, 2);
+  rect(grid, 40, 40, 42, 42, 3);
+  absorbSpecks(grid);
+  assert.deepEqual([...census(grid).area], [[1, 400], [3, 4]]);
+});
+
+test("the centre is the roomiest spot", () => {
+  const grid = createGrid(200, 200);
+  rect(grid, 10, 10, 30, 30, 1);
+  rect(grid, 30, 18, 80, 21, 1);
+  const c = centres(grid).get(1);
+  assert.ok(Math.abs(c.x - 20) < 2 && Math.abs(c.y - 20) < 2);
+  assert.ok(c.room > 8 && c.room < 11);
+});
+
+test("fill and undo restore the grid", () => {
+  const grid = createGrid(100, 100);
+  rect(grid, 5, 5, 20, 20, LAND);
+  const start = grid.cells.slice();
+  fill(grid, 6 * grid.w + 6, 1);
+  const patch = diff(start, grid.cells);
+  assert.equal(patch.at.length, 225);
+  applyDiff(grid.cells, patch, patch.from);
+  assert.deepEqual(grid.cells, start);
+});
+
+test("suggested bonuses cover every territory once and hang together", () => {
+  const p = island(60);
+  const shape = measure(p), next = nextTo(p, shape);
+  const groups = suggestGroups(shape.ids, next, shape.spots, random(1));
+  assert.deepEqual(groups.flat().sort((a, b) => a - b), shape.ids);
+  for (const g of groups) {
+    assert.ok(g.length <= 7);
+    const reached = new Set([g[0]]);
+    for (const id of reached) for (const n of next.get(id)) if (g.includes(n)) reached.add(n);
+    assert.equal(reached.size, g.length);
+  }
+});
+
+test("a bonus is worth its territories minus 1, less when it's large and easy to hold", () => {
+  const chain = new Map(Array.from({ length: 8 }, (_, i) => [i, new Set([i - 1, i + 1])]));
+  assert.equal(suggestValue([1, 2, 3], chain), 2);
+  assert.equal(suggestValue([1, 2, 3, 4, 5], chain), 4);
+  assert.equal(suggestValue([1, 2, 3, 4, 5, 6], chain), 4);
+  const star = new Map(Array.from({ length: 6 }, (_, i) => [i, new Set([i + 100])]));
+  assert.equal(suggestValue([0, 1, 2, 3, 4, 5], star), 5);
+});
+
+test("bonus link names keep only unaccented letters and digits", () => {
+  assert.equal(linkName("Middle East"), "MiddleEast");
+  assert.equal(linkName("São Tomé & Príncipe 2"), "SoTomPrncipe2");
+});
+
+test("a finished map breaks no rule", () => {
+  const p = finished();
+  const { shape, boxes, words, svg } = outputs(p);
+  const other = shape.ids.find((id) => nextTo(p, shape).get(id).size === 0);
+  if (other) p.links.push([other, shape.ids.find((id) => id !== other)]);
+  assert.deepEqual(check(p, shape, { boxes, words, bytes: svg.length }).filter((x) => x.level === "rule" && x.code !== "hidden-line"), []);
+});
+
+test("each broken rule is found", () => {
+  assert.ok(codes(newProject()).includes("few"));
+  const unnamed = finished();
+  unnamed.names = { 1: "Same", 2: "same" };
+  assert.ok(["unnamed", "same-name"].every((c) => codes(unnamed).includes(c)));
+
+  const twins = finished();
+  twins.bonuses[0].name = "East Side";
+  twins.bonuses[1].name = "East-Side";
+  twins.bonuses[2].name = "北";
+  assert.ok(["same-bonus", "bonus-name"].every((c) => codes(twins).includes(c)));
+
+  const stacked = finished();
+  stacked.bonuses[0].box = [100, 100];
+  stacked.bonuses[1].box = [108, 108];
+  stacked.bonuses[2].box = [995, 10];
+  assert.ok(["boxes-overlap", "outside"].every((c) => codes(stacked).includes(c)));
+
+  const tiny = finished();
+  rect(tiny.grid, 450, 20, 454, 24, 500);
+  assert.ok(["tiny", "alone"].every((c) => codes(tiny).includes(c)));
+
+  const over = newProject({ width: 600, height: 200 });
+  rect(over.grid, 10, 30, 60, 70, 1);
+  rect(over.grid, 100, 30, 150, 70, 2);
+  rect(over.grid, 200, 30, 250, 70, 3);
+  over.links = [[1, 3]];
+  assert.ok(["hidden-line", "no-bonus", "long"].every((c) => codes(over).includes(c)));
+  over.links = [[1, 2], [2, 3]];
+  assert.ok(!codes(over).includes("hidden-line"));
+  assert.ok(codes(over).includes("dead-end"));
+});
+
+test("the drawing uses only what War.app supports", () => {
+  const p = finished();
+  p.links = [[1, 9]];
+  const { svg, shape } = outputs(p);
+  assert.deepEqual([...new Set([...svg.matchAll(/<([a-z]+)/g)].map((m) => m[1]))].sort(), ["path", "rect", "svg"]);
+  assert.doesNotMatch(svg, /style=|class=|transform=|dasharray|NaN|undefined/);
+  assert.match(svg, /width="1000" height="800" viewBox="0 0 1000 800"/);
+  const found = [...svg.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(found).size, found.length);
+  assert.deepEqual(found.filter((x) => x.startsWith("Territory_")), shape.ids.map((id) => `Territory_${id}`));
+  assert.ok(found.includes("BonusLink_Zone1"));
+});
+
+test("names and boxes keep clear of territories, each other and connection lines", () => {
+  const p = finished();
+  const { words, boxes } = outputs(p);
+  assert.ok(words.words.length > 1);
+  assert.ok(words.words.every((w) => !w.hidden));
+  const all = [...boxes.values(), ...words.words];
+  all.forEach((a, k) => all.slice(k + 1).forEach((b) => assert.ok(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h)));
+});
+
+test("the details file uses the API's commands, with bonuses made before they're filled", () => {
+  const p = finished();
+  const { shape } = outputs(p);
+  const { format, version, commands } = toDetails(p, shape);
+  assert.equal(format, "wl-tools-map");
+  assert.equal(version, 1);
+  const fields = {
+    setTerritoryName: ["id", "name"], setTerritoryCenterPoint: ["id", "x", "y"], addTerritoryConnection: ["id1", "id2", "wrap"],
+    addBonus: ["name", "armies", "color"], addTerritoryToBonus: ["id", "bonusName"],
+  };
+  const made = new Set(), pairs = new Set();
+  for (const { command, ...rest } of commands) {
+    assert.deepEqual(Object.keys(rest), fields[command]);
+    if (command === "addBonus") made.add(rest.name);
+    if (command === "addTerritoryToBonus") assert.ok(made.has(rest.bonusName));
+    if (command === "addTerritoryConnection") pairs.add(`${rest.id1} ${rest.id2}`);
+  }
+  assert.equal(pairs.size, shape.touching.length);
+  assert.equal(commands.filter((c) => c.command === "addTerritoryToBonus").length, shape.ids.length);
+});
+
+test("a project comes back the same from its file", () => {
+  const p = finished();
+  p.links = [[1, 9]];
+  const back = parse(JSON.parse(JSON.stringify(serialize(p))));
+  assert.deepEqual(back, p);
+});
+
+test("damaged and foreign files are refused", () => {
+  const good = () => JSON.parse(JSON.stringify(serialize(finished())));
+  assert.throws(() => parse({ format: "wl-tools-map", version: 1 }), /details file/);
+  assert.throws(() => parse({ ...good(), version: 2 }), /newer version/);
+  assert.throws(() => parse({ ...good(), size: [9e9, 10] }), /size/);
+  assert.throws(() => parse({ ...good(), sea: "url(x)" }), /colour/);
+  assert.throws(() => parse({ ...good(), cells: good().cells.slice(0, 40) }), /damaged/);
+  assert.throws(() => parse(null), /unknown/);
+});
+
+test("the grid's compact form survives long runs", () => {
+  const cells = new Uint16Array(300000).fill(LAND);
+  cells[5] = 1;
+  assert.deepEqual(decode(encode(cells), cells.length), cells);
+});

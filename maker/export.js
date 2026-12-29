@@ -1,0 +1,181 @@
+import { nearest } from "../map/links.js";
+import { neighbours } from "./bonuses.js";
+import { CELL, LAND, census, centres, isTerritory } from "./grid.js";
+import { pathOf, trace } from "./trace.js";
+
+export const BOX = 16;
+export const LINE = "#e0b800";
+const TITLE_SIZE = 34, NAME_SIZE = 13;
+
+const r1 = (v) => Math.round(v * 10) / 10;
+const xml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export const linkName = (name) => name.replace(/[^A-Za-z0-9]/g, "");
+export const nameOf = (project, id) => project.names[id]?.trim() || `Territory ${id}`;
+
+export function measure(project) {
+  const { area, touching } = census(project.grid);
+  const outlines = trace(project.grid, { cell: CELL });
+  const spots = new Map([...centres(project.grid)].map(([id, c]) => [id, { x: r1(c.x * CELL), y: r1(c.y * CELL), room: r1(c.room * CELL) }]));
+  const ids = [...area.keys()].sort((a, b) => a - b);
+  return { ids, area, touching, outlines, spots };
+}
+
+export const nextTo = (project, shape) => neighbours(shape.ids, shape.touching, project.links);
+
+export function connectionLines(project, shape) {
+  return project.links.filter(([a, b]) => shape.outlines.has(a) && shape.outlines.has(b)).map(([a, b]) => {
+    const { from, to } = nearest(shape.outlines.get(a).flat(), shape.outlines.get(b).flat());
+    return { a, b, ends: [...from, ...to] };
+  });
+}
+
+const overlaps = (a, b, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
+function linePoints(project, shape) {
+  return connectionLines(project, shape).flatMap(({ ends: [x1, y1, x2, y2] }) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 4));
+    return Array.from({ length: n + 1 }, (_, k) => ({ x: x1 + ((x2 - x1) * k) / n, y: y1 + ((y2 - y1) * k) / n, w: 0, h: 0 }));
+  });
+}
+
+function spiral(x, y, step, reach, fits) {
+  for (let r = 0; r <= reach; r += step) {
+    const n = Math.max(1, Math.round((2 * Math.PI * r) / step));
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * 2 * Math.PI;
+      const p = [Math.round(x + r * Math.cos(a)), Math.round(y + r * Math.sin(a))];
+      if (fits(...p)) return p;
+    }
+  }
+  return null;
+}
+
+export function placeBoxes(project, shape) {
+  const [width, height] = project.size;
+  const placed = new Map();
+  const taken = [];
+  const bonuses = project.bonuses.filter((b) => b.ids.length);
+  for (const b of bonuses) if (b.box) {
+    const at = { x: b.box[0], y: b.box[1], w: BOX, h: BOX };
+    placed.set(b.id, at);
+    taken.push(at);
+  }
+  const spots = [...shape.spots.values()], lines = linePoints(project, shape);
+  for (const b of bonuses) {
+    if (b.box) continue;
+    const own = b.ids.map((id) => shape.spots.get(id)).filter(Boolean);
+    if (!own.length) continue;
+    const x = own.reduce((s, c) => s + c.x, 0) / own.length, y = own.reduce((s, c) => s + c.y, 0) / own.length;
+    const fits = (clear) => (cx, cy) => {
+      const at = { x: cx - BOX / 2, y: cy - BOX / 2, w: BOX, h: BOX };
+      if (at.x < 2 || at.y < 2 || at.x + BOX > width - 2 || at.y + BOX > height - 2) return false;
+      return !taken.some((t) => overlaps(t, at, 2)) && !lines.some((t) => overlaps(t, at, 2)) && !spots.some((c) => Math.abs(c.x - cx) < clear + BOX / 2 && Math.abs(c.y - cy) < clear * 0.75 + BOX / 2);
+    };
+    const p = spiral(x, y, 4, 160, fits(9)) ?? spiral(x, y, 4, 400, fits(4));
+    if (!p) continue;
+    const at = { x: p[0] - BOX / 2, y: p[1] - BOX / 2, w: BOX, h: BOX };
+    placed.set(b.id, at);
+    taken.push(at);
+  }
+  return placed;
+}
+
+export function onTerritory({ w, h, cells }, box) {
+  for (let y = Math.max(0, Math.floor(box.y / CELL)); y <= Math.min(h - 1, Math.floor((box.y + box.h) / CELL)); y++) {
+    for (let x = Math.max(0, Math.floor(box.x / CELL)); x <= Math.min(w - 1, Math.floor((box.x + box.w) / CELL)); x++) {
+      if (isTerritory(cells[y * w + x])) return true;
+    }
+  }
+  return false;
+}
+
+// War.app draws territories over everything but the bonus boxes, so lettering only shows on sea and unused land.
+export function placeWords(project, shape, boxes, letter) {
+  const [width, height] = project.size;
+  const words = [], missing = [];
+  const taken = [...boxes.values(), ...linePoints(project, shape)];
+  const free = (at, gap = 2) => at.x >= 2 && at.y >= 2 && at.x + at.w <= width - 2 && at.y + at.h <= height - 2
+    && !taken.some((t) => overlaps(t, at, gap)) && !onTerritory(project.grid, at);
+  const add = (key, text, size, fixed, find) => {
+    const shapeOf = letter(text, size);
+    if (!shapeOf) return;
+    const { w, h, rings } = shapeOf;
+    const at = fixed ? { x: fixed[0], y: fixed[1], w, h } : find(w, h);
+    if (!at) return missing.push(key);
+    taken.push(at);
+    words.push({ key, text, ...at, rings, hidden: onTerritory(project.grid, at) });
+  };
+  if (project.showTitle && project.name.trim()) {
+    add("title", project.name.trim(), TITLE_SIZE, project.titleAt, (w, h) => {
+      for (let y = 14; y + h < height; y += 10) for (const x of [16, (width - w) / 2, width - w - 16]) {
+        const at = { x: Math.round(x), y, w, h };
+        if (free(at, 6)) return at;
+      }
+      return null;
+    });
+  }
+  if (project.showNames) for (const b of project.bonuses) {
+    const box = boxes.get(b.id);
+    if (!box || !b.name.trim()) continue;
+    add(b.id, b.name.trim(), NAME_SIZE, b.nameAt, (w, h) => {
+      const p = spiral(box.x + BOX / 2, box.y + BOX / 2, 6, 200, (cx, cy) => free({ x: cx - w / 2, y: cy - h / 2, w, h }));
+      return p && { x: p[0] - w / 2, y: p[1] - h / 2, w, h };
+    });
+  }
+  return { words, missing };
+}
+
+export const shift = (rings, dx, dy) => rings.map((ring) => ring.map(([x, y]) => [r1(x + dx), r1(y + dy)]));
+
+export function inkOn(color) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return r * 0.299 + g * 0.587 + b * 0.114 > 140 ? "#1f2937" : "#f3f4f6";
+}
+
+export function toSvg(project, shape, boxes, words) {
+  const [width, height] = project.size;
+  const out = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    `<rect x="0" y="0" width="${width}" height="${height}" fill="${project.sea}"/>`,
+  ];
+  if (shape.outlines.has(LAND)) out.push(`<path d="${pathOf(shape.outlines.get(LAND))}" fill="${project.land}" fill-rule="evenodd"/>`);
+  for (const { ends: [x1, y1, x2, y2] } of connectionLines(project, shape)) {
+    out.push(`<path d="M${x1} ${y1}L${x2} ${y2}" fill="none" stroke="${LINE}" stroke-width="2" stroke-linejoin="round"/>`);
+  }
+  for (const w of words) out.push(`<path d="${pathOf(shift(w.rings, w.x, w.y))}" fill="${inkOn(project.sea)}" fill-rule="evenodd"/>`);
+  for (const id of shape.ids) {
+    out.push(`<path id="Territory_${id}" d="${pathOf(shape.outlines.get(id))}" fill="#d9d9d6" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>`);
+  }
+  const used = new Set();
+  for (const b of project.bonuses) {
+    const at = boxes.get(b.id), name = linkName(b.name);
+    if (!at || !name || used.has(name)) continue;
+    used.add(name);
+    out.push(`<rect id="BonusLink_${xml(name)}" x="${r1(at.x)}" y="${r1(at.y)}" width="${BOX}" height="${BOX}" fill="${b.color}"/>`);
+  }
+  out.push("</svg>");
+  return out.join("\n") + "\n";
+}
+
+export function toDetails(project, shape) {
+  const commands = [];
+  for (const id of shape.ids) {
+    const c = shape.spots.get(id);
+    commands.push({ command: "setTerritoryName", id, name: nameOf(project, id) });
+    commands.push({ command: "setTerritoryCenterPoint", id, x: String(c.x), y: String(c.y) });
+  }
+  const next = nextTo(project, shape);
+  for (const id of shape.ids) for (const n of [...next.get(id)].sort((a, b) => a - b)) {
+    if (n > id) commands.push({ command: "addTerritoryConnection", id1: id, id2: n, wrap: "Normal" });
+  }
+  const used = new Set();
+  for (const b of project.bonuses) {
+    const name = b.name.trim();
+    if (!name || !b.ids.length || used.has(name)) continue;
+    used.add(name);
+    commands.push({ command: "addBonus", name, armies: b.value, color: b.color });
+    for (const id of b.ids) commands.push({ command: "addTerritoryToBonus", id, bonusName: name });
+  }
+  return { format: "wl-tools-map", version: 1, name: project.name, commands };
+}

@@ -1,6 +1,6 @@
-const outline = (d) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+export const outline = (d) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
 
-function nearest(a, b) {
+export function nearest(a, b) {
   let best = [Infinity, null, null];
   for (const p of a) for (const q of b) {
     const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2;

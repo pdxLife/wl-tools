@@ -209,6 +209,39 @@ node map/dev/index.js > map/maps/index.js
 `map/maps/index.js` lists the maps the page has, so the Template box can tell which templates it
 can open.
 
+## Map maker (`maker/`)
+
+Makes a war.app map in the browser, for people who have never made one: draw the land or trace a
+picture, divide it into territories, connect them over water, group them into bonuses, check the
+result against war.app's rules, and export it. The page isn't in the menus yet; see `ROADMAP.md`.
+
+The map is a grid of 2 × 2 pixel cells (`maker/grid.js`), each holding a territory number, sea (0) or
+unused land (65535). So territories can't overlap, and the ones that touch are found by looking.
+`maker/trace.js` turns the grid into outlines: each border is walked and smoothed once and used by
+both neighbours. A territory's number is never given to another one, because war.app matches the
+details to a new drawing by number.
+
+- **Suggest bonuses** groups neighbouring territories that have no bonus. The suggested income is the
+  number of territories minus 1, or minus 2 from 6 territories up when at most 2 need defending, after
+  the table in war.app's [wiki](https://war.app/wiki/Map_Making_Details).
+- **Check** lists what breaks war.app's [map requirements](https://war.app/wiki/Map_requirements) and,
+  apart from that, design advice. Neither stops an export. A territory is too small when a circle of
+  7 px radius doesn't fit in it, which holds for 2% of the territories on the maps in `map/maps/`.
+- **The drawing** is an SVG of paths and rectangles only, since war.app shows no text, images or
+  gradients: `Territory_<number>` for territories and `BonusLink_<name>` for bonus boxes, with the
+  name cut to unaccented letters and digits. Lettering is traced into shapes. war.app draws
+  territories over everything but the boxes, so names go on the sea or unused land.
+- **The details file** holds what the drawing can't: `{ "format": "wl-tools-map", "version": 1, "name",
+  "commands" }`, where `commands` are those of war.app's
+  [Set map details API](https://war.app/wiki/Set_map_details_API): `setTerritoryName`,
+  `setTerritoryCenterPoint`, `addTerritoryConnection`, `addBonus` and `addTerritoryToBonus`. It never
+  holds an email or API token. war.app only accepts these calls from its own pages, so this page
+  can't send them.
+
+Maps are saved in the browser (IndexedDB, `wl-tools-maker`) with no expiry, and can be saved and
+opened as a project file. The picture you trace stays in the browser: it's in neither the project file
+nor the export. Maps that wrap round the edge and custom distribution modes aren't supported.
+
 ## Attack odds (`attack/`)
 
 The chance that an attack takes a territory, how many armies move in or are left on each side if
