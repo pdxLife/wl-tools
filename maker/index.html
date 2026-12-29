@@ -19,7 +19,7 @@
 <main>
   <header class="page-head">
     <h1>Map maker</h1>
-    <p class="lede" id="lede">Make a map for War.app without any drawing software. Generate one, draw the land or trace a picture, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
+    <p class="lede" id="lede">Make a map for War.app without any drawing software. Generate one, start from real countries, draw the land or trace a picture, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
   </header>
 
   <section class="card" id="start" hidden>
@@ -31,6 +31,7 @@
           <select id="newStart">
             <option value="empty">An empty map or a picture</option>
             <option value="generated">A generated map</option>
+            <option value="borders">Real borders</option>
           </select>
         </label>
         <label>Size
@@ -50,9 +51,28 @@
           </select>
         </label>
         <label id="newContinentsRow">Continents <input type="number" id="newContinents" min="2" max="5" value="3" required></label>
-        <label data-start="generated">Territories <input type="number" id="newCount" min="20" max="300" value="100" required></label>
+        <label data-start="borders">Divided into
+          <select id="newMode"></select>
+        </label>
+        <label id="newCountRow">Territories <input type="number" id="newCount" min="20" max="300" value="100" required></label>
       </div>
       <p class="small" data-start="generated">You get a whole map with territories, connections over water, bonuses and made-up names. Change anything you like, or generate another in the Land step.</p>
+      <div class="picker" data-start="borders">
+        <p class="small" id="pickerWait" role="status">Loading the borders…</p>
+        <div id="pickerBody" hidden>
+          <div class="picker-map"><svg id="world" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="World map: click countries to choose them"></svg></div>
+          <div class="row-actions" id="continentButtons"></div>
+          <div class="picker-side">
+            <label class="stack">Find a country <input type="search" id="findCountry" autocomplete="off" placeholder="For example, Portugal"></label>
+            <ul class="country-list" id="countryList"></ul>
+          </div>
+          <p class="picked"><span id="chosen" role="status"></span> <button type="button" class="link-btn" id="clearCountries">Clear</button></p>
+          <p class="small" id="modeNote"></p>
+          <label class="check" id="newJoinRow"><input type="checkbox" id="newJoin"> Join small neighbouring countries, such as Luxembourg to Belgium</label>
+          <label class="check"><input type="checkbox" id="newContext" checked> Show the countries around them as unused land</label>
+          <p class="small">You get a whole map with real names, connections over water and bonuses. Borders are simplified, come from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> and aren't a political statement. Crimea is part of Ukraine here; elsewhere the data mostly shows who controls an area.</p>
+        </div>
+      </div>
       <p class="small" data-start="empty">With a picture, the map takes its proportions. The picture is only a guide and never becomes part of the map, but what you trace from it does, so only trace pictures you made or may reuse.</p>
       <div class="row-actions"><button class="btn primary">Start</button></div>
     </form>

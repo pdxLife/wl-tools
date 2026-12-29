@@ -211,8 +211,8 @@ can open.
 
 ## Map maker (`maker/`)
 
-Makes a war.app map in the browser, for people who have never made one: generate one, draw the land or trace a
-picture, divide it into territories, connect them over water, group them into bonuses, check the
+Makes a war.app map in the browser, for people who have never made one: generate one, start from real countries,
+draw the land or trace a picture, divide it into territories, connect them over water, group them into bonuses, check the
 result against war.app's rules, and export it.
 
 The map is a grid of 2 × 2 pixel cells (`maker/grid.js`), each holding a territory number, sea (0) or
@@ -228,6 +228,15 @@ details to a new drawing by number.
   so the count stays as asked. Lines over water never cross each other or pass under a territory, and
   every territory can be reached. A map that was never exported is numbered from 1 again; after an
   export the numbers go on, since war.app would give a new territory the old one's details.
+- **Real borders** (`maker/picker.js`, `maker/world.js`) starts from countries chosen on a world map. They
+  become whole countries, their regions as they are, or regions fitted to a number: the smallest join
+  others from their country and the largest are split. Both projections used keep areas true. Bonuses
+  follow countries, and are named after them, their parts or their largest region. A country too small
+  for its army number is drawn larger, or left out if there's no room; fitted maps also leave out tiny
+  regions so far off that they'd shrink the rest. **Join small neighbouring countries** (off by default)
+  instead joins countries that are too small, or under a quarter of the usual size, to each other, or
+  else to the one with the longest shared border, and names the territory after them. In fitted maps it goes on until the number
+  fits.
 - **Suggest bonuses** groups neighbouring territories that have no bonus. The suggested income is the
   number of territories minus 1, or minus 2 from 6 territories up when at most 2 need defending, after
   the table in war.app's [wiki](https://war.app/wiki/Map_Making_Details).
@@ -246,6 +255,18 @@ details to a new drawing by number.
   can't send them. The userscript's **Fill in from Map maker** button in war.app's map designer reads
   this file (from 3.91.0) and sends them. It refuses a file with any other command or value, so a new
   one needs a userscript release first.
+
+The borders are in `maker/borders.js`, which only loads when Real borders is chosen. It's made from
+[Natural Earth](https://www.naturalearthdata.com/) (public domain), simplified so that neighbours still
+share their lines. Natural Earth shows who controls an area; `maker/dev/borders.js` puts Crimea in
+Ukraine, Northern Cyprus in Cyprus, Somaliland in Somalia, Baikonur in Kazakhstan, Guantanamo Bay in
+Cuba and the Siachen Glacier in India. It also splits Russia at the Urals and lists far-off parts such as Alaska on their own. To make it
+again, download `ne_10m_admin_1_states_provinces.geojson` and `ne_10m_lakes.geojson` from
+[natural-earth-vector](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson), then:
+
+```bash
+node maker/dev/borders.js <regions.geojson> <lakes.geojson> > maker/borders.js
+```
 
 Maps are saved in the browser (IndexedDB, `wl-tools-maker`) with no expiry, and can be saved and
 opened as a project file. The picture you trace stays in the browser: it's in neither the project file

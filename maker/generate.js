@@ -142,7 +142,7 @@ function evenOut(grid, territories, newId, rand) {
 }
 
 // Where two territories meet at little more than a point, gives them a border long enough to see.
-function widenContacts(grid) {
+export function widenContacts(grid) {
   const { w, h, cells } = grid;
   for (let round = 0; round < 3; round++) {
     const short = new Set(census(grid).touching.filter(([, , length]) => length < 3).map(([a, b]) => `${a} ${b}`));
@@ -208,23 +208,32 @@ export function waterLinks(grid, shape) {
     return [id, [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]];
   }));
   const apart = (a, b) => Math.hypot(Math.max(0, a[0] - b[2], b[0] - a[2]), Math.max(0, a[1] - b[3], b[1] - a[3]));
-  const coastal = new Set();
-  for (let i = 0; i < cells.length; i++) if (cells[i] === SEA) eachNear(grid, i, (j) => isTerritory(cells[j]) && coastal.add(cells[j]));
-  const shore = ids.filter((id) => coastal.has(id));
+  const coastal = new Set(), outer = new Set();
+  for (let i = 0; i < cells.length; i++) if (!isTerritory(cells[i])) eachNear(grid, i, (j) => {
+    if (isTerritory(cells[j])) outer.add(cells[j]), cells[i] === SEA && coastal.add(cells[j]);
+  });
 
-  const lines = (reach, wanted) => {
+  const pairs = (from, reach, wanted) => {
     const found = [];
-    shore.forEach((a, k) => {
-      for (const b of shore.slice(k + 1)) {
-        if (next.get(a).has(b) || !wanted(a, b) || apart(frame.get(a), frame.get(b)) > reach) continue;
-        const line = nearest(points.get(a), points.get(b));
-        if (line.gap > reach) continue;
-        const under = [...lineCells(grid, [line.from, line.to].map((p) => p.map((v) => v / CELL)))].filter((i) => isTerritory(cells[i]) && cells[i] !== a && cells[i] !== b);
-        if (!under.length) found.push({ a, b, ...line });
+    from.forEach((a, k) => {
+      for (const b of from.slice(k + 1)) {
+        const far = apart(frame.get(a), frame.get(b));
+        if (far <= reach && !next.get(a).has(b) && wanted(a, b)) found.push([a, b, far]);
       }
     });
+    return found.sort((p, q) => p[2] - q[2]);
+  };
+  const lines = (list, reach, overLand = false) => {
+    const found = [];
+    for (const [a, b] of list) {
+      const line = nearest(points.get(a), points.get(b));
+      if (line.gap > reach) continue;
+      const under = [...lineCells(grid, [line.from, line.to].map((p) => p.map((v) => v / CELL)))].map((i) => cells[i]).filter((v) => v !== a && v !== b);
+      if (!under.some(isTerritory) && (overLand || under.filter((v) => v === LAND).length < 4)) found.push({ a, b, ...line });
+    }
     return found.sort((p, q) => p.gap - q.gap);
   };
+  const shore = ids.filter((id) => coastal.has(id));
 
   const chosen = [];
   const add = (line) => {
@@ -242,9 +251,13 @@ export function waterLinks(grid, shape) {
       group.forEach((g, k) => g === q && (group[k] = p));
     }
   };
-  const between = lines(width * 0.24, (a, b) => of.get(a) !== of.get(b));
+  const reach = width * 0.24 * Math.min(1, 300 / ids.length);
+  const between = lines(pairs(shore, reach, (a, b) => of.get(a) !== of.get(b)), reach);
   join(between);
-  if (new Set(group).size > 1) join(lines(Infinity, (a, b) => group[of.get(a)] !== group[of.get(b)]));
+  for (let left = Infinity; new Set(group).size > 1 && new Set(group).size < left; ) {
+    left = new Set(group).size;
+    join(lines(pairs(ids.filter((id) => outer.has(id)), Infinity, (a, b) => group[of.get(a)] !== group[of.get(b)]).slice(0, 400), Infinity, true));
+  }
 
   const middle = ({ from, to }) => [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
   const spaced = (line, gap) => chosen.every((c) => Math.hypot(...middle(c).map((v, k) => v - middle(line)[k])) > gap);
@@ -259,7 +272,7 @@ export function waterLinks(grid, shape) {
     if (lonely ? line.gap < width * 0.2 && spaced(line, width * 0.05) : line.gap < width * 0.13 && pair < most && spaced(line, width * 0.08)) add(line);
   }
   let across = Math.round(ids.length / 25);
-  for (const line of lines(width * 0.16, (a, b) => of.get(a) === of.get(b))) {
+  for (const line of lines(pairs(shore, reach * 0.67, (a, b) => of.get(a) === of.get(b)), reach * 0.67)) {
     if (!across) break;
     if (ends(line.a) || ends(line.b) || !clear(line) || !spaced(line, width * 0.1) || hops(next, line.a, line.b, 4) < 5) continue;
     add(line);

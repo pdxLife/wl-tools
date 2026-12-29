@@ -99,6 +99,18 @@ input[type="range"] { accent-color: var(--accent); }
 
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); font-size: 14px; }
 
+.picker { margin-top: 14px; }
+.picker-map { border: 1px solid var(--line-2); border-radius: var(--radius-sm); overflow: hidden; background: #a9c7e0; margin-bottom: 10px; }
+.picker-map svg { display: block; width: 100%; max-height: 60vh; }
+#world > * { fill: #e8e6df; stroke: #6b7280; stroke-width: 0.6; stroke-linejoin: round; cursor: pointer; }
+#world > *:hover { fill: #c7cdf5; }
+#world > .on { fill: #4f46e5; stroke: #fff; }
+.small-btn { font-size: 13px; padding: 5px 10px; }
+.picker-side { margin-top: 12px; }
+.country-list { list-style: none; margin: 0; padding: 4px 8px; height: 168px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; align-content: start; }
+.country-list label { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: 14px; cursor: pointer; }
+.picked { font-size: 14px; margin: 10px 0 4px; }
+
 @media (max-width: 960px) {
   .map-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }

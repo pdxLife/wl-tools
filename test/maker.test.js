@@ -7,6 +7,8 @@ import { CELL, LAND, SEA, absorbSpecks, applyDiff, census, centres, createGrid, 
 import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
 import { STYLE_COUNT, namer } from "../maker/names.js";
 import { newProject, parse, serialize } from "../maker/store.js";
+import * as data from "../maker/borders.js";
+import { fromBorders, readBorders } from "../maker/world.js";
 import { rasterize, trace } from "../maker/trace.js";
 
 const rect = (grid, x0, y0, x1, y1, value) => {
@@ -352,4 +354,88 @@ test("a project from before generated maps counts as exported", () => {
   const { exported, ...old } = serialize(island());
   assert.equal(exported, false);
   assert.equal(parse(old).exported, true);
+});
+
+const borders = readBorders(data);
+const country = (code) => borders.countries.find((c) => c.code === code);
+const real = (options, seed = 7) => {
+  const made = fromBorders(borders, options, random(seed));
+  const p = newProject({ name: made.title, width: made.width, height: made.height });
+  Object.assign(p, { names: made.names, links: made.links, nextId: made.count + 1 });
+  p.grid.cells = made.cells;
+  const next = nextTo(p, measure(p));
+  p.bonuses = made.bonuses.map(({ name, ids }, k) => ({ id: k + 1, name, value: suggestValue(ids, next), auto: true, color: "#336699", ids, box: null, nameAt: null }));
+  const { shape, boxes, words, svg } = outputs(p);
+  return { made, p, shape, found: check(p, shape, { boxes, words, bytes: svg.length }) };
+};
+const idOf = (made, name) => Number(Object.keys(made.names).find((id) => made.names[id] === name));
+const touch = ({ made, shape }, a, b) => shape.touching.some((t) => t.includes(idOf(made, a)) && t.includes(idOf(made, b)));
+
+test("countries follow recognised borders, and far parts are chosen on their own", () => {
+  const regions = (code) => country(code).regions.map((r) => r.name);
+  for (const name of ["Crimea", "Sevastopol"]) assert.ok(regions("UKR").includes(name) && !regions("RUS").includes(name));
+  assert.equal(new Set(borders.countries.map((c) => c.code)).size, borders.countries.length);
+  assert.ok(!regions("USA").includes("Alaska") && !regions("FRA").some((n) => /Guyane|Réunion/.test(n)));
+  assert.ok(borders.countries.every((c) => c.regions.length && c.regions.every((r) => r.name && r.rings.length && r.rings.every((ring) => ring.length > 2))));
+});
+
+test("every inland border is one line shared by two regions", () => {
+  const used = new Map();
+  const edges = (ring) => ring.map((p, i) => [p.join(), ring[(i + 1) % ring.length].join()].sort().join(" "));
+  const each = (countries, visit) => countries.forEach((c) => c.regions.forEach((r) => r.rings.forEach((ring) => edges(ring).forEach(visit))));
+  each(borders.countries, (e) => used.set(e, (used.get(e) ?? 0) + 1));
+  assert.ok([...used.values()].every((n) => n <= 2));
+  each(["CHE", "AUT", "CZE", "HUN", "BOL", "MLI", "LAO"].map(country), (e) => assert.equal(used.get(e), 2));
+});
+
+test("regions fitted to a number give a map that meets every rule", () => {
+  for (const [codes, territories] of [[["FRA", "ESP", "PRT"], 100], [["BEL", "NLD", "LUX"], 40], [["JPN"], 60], [["KAZ", "KGZ", "TJK", "UZB", "TKM"], 50]]) {
+    const { made, found } = real({ codes, mode: "fitted", territories });
+    assert.deepEqual(found.filter((x) => x.level === "rule").map((x) => x.text), []);
+    assert.equal(made.count, territories);
+    assert.ok(!found.some((x) => ["cut-off", "no-home"].includes(x.code)));
+  }
+});
+
+test("regions as they are keep their names and neighbours", () => {
+  const map = real({ codes: ["USA"], mode: "regions" });
+  assert.equal(map.made.count, 49);
+  assert.ok(touch(map, "California", "Nevada") && touch(map, "Texas", "Oklahoma"));
+  assert.ok(!touch(map, "California", "Utah") && !touch(map, "Texas", "Colorado"));
+});
+
+test("whole countries keep their neighbours, and repeated region names say which country", () => {
+  const map = real({ codes: ["FRA", "ESP", "PRT", "DEU", "ITA", "CHE", "AUT", "GBR"], mode: "countries" });
+  assert.equal(map.made.count, 8);
+  assert.ok(touch(map, "France", "Spain") && touch(map, "Switzerland", "Austria") && !touch(map, "Portugal", "France"));
+  assert.ok(map.made.links.some((l) => l.includes(idOf(map.made, "United Kingdom"))));
+  const names = Object.values(real({ codes: ["BEL", "NLD"], mode: "regions" }).made.names);
+  assert.deepEqual(names.filter((n) => n.startsWith("Limburg")).sort(), ["Limburg (Belgium)", "Limburg (Netherlands)"]);
+});
+
+test("a map across the date line stays in one piece, and the world fits", () => {
+  const siberia = real({ codes: ["RUS-1"], mode: "regions", context: false });
+  const far = idOf(siberia.made, "Chukchi Autonomous Okrug");
+  assert.ok(siberia.shape.spots.get(far).x > siberia.p.size[0] / 2);
+  const world = real({ codes: borders.countries.filter((c) => c.continent && c.km2 > 1500).map((c) => c.code), mode: "countries", size: 3e6 });
+  assert.ok(world.made.count > 130);
+  assert.deepEqual(world.found.filter((x) => x.level === "rule").map((x) => x.text), []);
+});
+
+test("small countries join a neighbour only when asked", () => {
+  const options = { codes: ["BEL", "LUX", "NLD", "FRA", "DEU", "CHE", "LIE", "AUT", "ITA", "SMR", "GBR"], mode: "countries" };
+  const apart = real(options), joined = real({ ...options, join: true });
+  assert.ok(idOf(apart.made, "Luxembourg") && idOf(apart.made, "Belgium"));
+  const names = Object.values(joined.made.names);
+  assert.ok(names.includes("Belgium and Luxembourg") && names.includes("Italy and San Marino") && names.includes("United Kingdom"));
+  assert.equal(names.length, 8);
+  assert.deepEqual(joined.found.filter((x) => x.level === "rule" && !/at least 20/.test(x.text)).map((x) => x.text), []);
+});
+
+test("joining countries lets a fitted map go below the number of countries", () => {
+  const options = { codes: borders.countries.filter((c) => c.continent === "Africa" && c.km2 > 1500).map((c) => c.code), mode: "fitted", territories: 35 };
+  assert.ok(real(options).made.count > 45);
+  const { made, found } = real({ ...options, join: true });
+  assert.equal(made.count, 35);
+  assert.deepEqual(found.filter((x) => x.level === "rule").map((x) => x.text), []);
 });
