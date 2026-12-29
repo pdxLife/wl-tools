@@ -6,7 +6,7 @@ export const LIMITS = { width: [200, 3500], height: [200, 2500] };
 export function newProject({ name = "", width = 1200, height = 900 } = {}) {
   return {
     id: crypto.randomUUID(), name, size: [width, height], grid: createGrid(width, height), nextId: 1,
-    names: {}, bonuses: [], links: [], sea: "#a9c7e0", land: "#8d9486",
+    names: {}, bonuses: [], links: [], sea: "#a9c7e0", land: "#8d9486", waste: "#6f5b45",
     showTitle: true, titleAt: null, showNames: true, exported: false,
   };
 }
@@ -16,7 +16,7 @@ export function serialize({ grid, ...rest }) {
 }
 
 const bad = (what) => new Error(`This isn't a Map maker project: ${what}.`);
-const isId = (v) => Number.isInteger(v) && isTerritory(v) && v > 0 && v < 65535;
+const isId = (v) => Number.isInteger(v) && isTerritory(v) && v > 0;
 const text = (v, what) => {
   if (typeof v !== "string" || v.length > 200) throw bad(what);
   return v;
@@ -60,7 +60,7 @@ export function parse(data) {
     id: typeof data.id === "string" && /^[\w-]{1,64}$/.test(data.id) ? data.id : crypto.randomUUID(),
     name: text(data.name, "the map name is wrong"), size: [width, height], grid,
     nextId: Number.isInteger(data.nextId) ? Math.max(top + 1, data.nextId) : top + 1,
-    names, bonuses, links, sea: color(data.sea), land: color(data.land),
+    names, bonuses, links, sea: color(data.sea), land: color(data.land), waste: color(data.waste ?? "#6f5b45"),
     showTitle: data.showTitle !== false, titleAt: spot(data.titleAt), showNames: data.showNames !== false, exported: data.exported !== false,
   };
 }

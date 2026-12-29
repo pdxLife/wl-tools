@@ -1,7 +1,7 @@
 import { bonusColor, suggestGroups, suggestValue } from "./bonuses.js";
 import { check } from "./checks.js";
 import { BOX, connectionLines, inkOn, measure, nameOf, nextTo, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
-import { CELL, LAND, SEA, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, replaceAll } from "./grid.js";
+import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, replaceAll } from "./grid.js";
 import { generate, mostTerritories } from "./generate.js";
 import { letter } from "./lettering.js";
 import { chosenBorders, loadPicker, setupPicker, showMode } from "./picker.js";
@@ -17,10 +17,10 @@ const STEPS = {
   },
   territories: {
     tip: "Divide the land into territories. Let the tool divide it for you on the right, or draw borders yourself. War.app needs at least 20; competitive maps usually have 80 to 150.",
-    tools: [["border", "Draw border", "Draw a line from edge to edge to cut the land in two. Click unused land to make it one territory."], ["grow", "Extend", "Start in a territory and drag over its neighbours to extend it."], ["new", "Paint new", "Drag over land to paint a new territory."], ["merge", "Merge", "Click a territory, then the one to add to it."], ["unuse", "Paint unused", "Drag to turn territory into unused land, such as mountains or lakes."], ["select", "Select", "Click a territory to name, split or remove it."]],
+    tools: [["border", "Draw border", "Draw a line from edge to edge to cut the land in two. Click unused land to make it one territory."], ["grow", "Extend", "Start in a territory and drag over its neighbours to extend it."], ["new", "Paint new", "Drag over land to paint a new territory."], ["merge", "Merge", "Click a territory, then the one to add to it."], ["unuse", "Paint unused", "Drag to turn territory into unused land."], ["waste", "Paint wasteland", "Drag to make mountains or desert nobody can cross. Leave a gap, or use Connect in step 3, for a pass."], ["select", "Select", "Click a territory to name, split or remove it."]],
   },
   connections: {
-    tip: "Territories that touch are connected already. Add the connections over water: they're drawn as yellow lines, so players can see them.",
+    tip: "Territories that touch are connected already. Add the connections over water or wasteland: they're drawn as yellow lines, so players can see them.",
     tools: [["link", "Connect", "Click two territories to connect them. Click the same two again to remove the connection."]],
   },
   bonuses: {
@@ -36,7 +36,7 @@ const STEPS = {
     tools: [["look", "Look around", "The map as it's exported. In a game, War.app colours the territories by player."]],
   },
 };
-const BRUSHES = ["paintLand", "paintSea", "grow", "new", "unuse"];
+const BRUSHES = ["paintLand", "paintSea", "grow", "new", "unuse", "waste"];
 const LINES = ["outline", "outlineSea", "border"];
 
 let P = null, picture = null;
@@ -145,9 +145,10 @@ const paths = new Map();
 function drawOutlines(outlines) {
   const land = outlines.has(LAND) ? pathOf(outlines.get(LAND)) : "";
   $("unused").setAttribute("d", land);
+  $("wasteland").setAttribute("d", outlines.has(WASTE) ? pathOf(outlines.get(WASTE)) : "");
   for (const [id, p] of paths) if (!outlines.has(id)) p.remove(), paths.delete(id);
   for (const [id, rings] of outlines) {
-    if (id === LAND) continue;
+    if (!isTerritory(id)) continue;
     let p = paths.get(id);
     if (!p) {
       p = el("path", { class: "terr", "fill-rule": "evenodd", "data-id": id }, $("lands"));
@@ -164,6 +165,7 @@ function drawAll() {
   for (const id of ["sea", "picture"]) $(id).setAttribute("width", w), $(id).setAttribute("height", h);
   $("sea").setAttribute("fill", P.sea);
   $("unused").setAttribute("fill", P.land);
+  $("wasteland").setAttribute("fill", P.waste);
   drawOutlines(shape.outlines);
   const byBonus = !["land", "territories"].includes(step);
   const bonusOf = new Map(P.bonuses.flatMap((b) => b.ids.map((id) => [id, b])));
@@ -262,7 +264,7 @@ function renderPanels() {
   if (selected) $("selectedTitle").textContent = nameOf(P, selected);
   $("undo").disabled = !undos.length;
   $("redo").disabled = !redos.length;
-  for (const [id, value] of [["mapName", P.name], ["seaColor", P.sea], ["landColor", P.land]]) if (document.activeElement !== $(id)) $(id).value = value;
+  for (const [id, value] of [["mapName", P.name], ["seaColor", P.sea], ["landColor", P.land], ["wasteColor", P.waste]]) if (document.activeElement !== $(id)) $(id).value = value;
   $("showTitle").checked = P.showTitle;
   $("showNames").checked = P.showNames;
   if (step === "territories") renderNames();
@@ -417,7 +419,7 @@ const valueAt = (p) => P.grid.cells[indexAt(p)] ?? SEA;
 let action = null;
 function startStroke(p) {
   if (BRUSHES.includes(tool)) {
-    let value = { paintLand: LAND, paintSea: SEA, unuse: LAND }[tool], allowed = isTerritory;
+    let value = { paintLand: LAND, paintSea: SEA, unuse: LAND, waste: WASTE }[tool], allowed = (v) => v !== SEA;
     if (tool === "paintLand") allowed = (v) => v === SEA;
     if (tool === "paintSea") allowed = (v) => v !== SEA;
     if (tool === "grow") {
@@ -468,7 +470,7 @@ function endBorder(points) {
   const length = points.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
   if (length < 6) {
     const v = valueAt(points[0]);
-    if (v === LAND) change(() => fill(P.grid, indexAt(points[0]), newId()), { cells: true });
+    if (v === LAND || v === WASTE) change(() => fill(P.grid, indexAt(points[0]), newId()), { cells: true });
     else if (v === SEA) hint("There's no land here. Draw some in step 1.", true);
     return;
   }
@@ -632,7 +634,7 @@ const unusedCells = () => [...P.grid.cells.keys()].filter((i) => P.grid.cells[i]
 // War.app matches a new drawing to the map's details by territory number, so once a map has been exported its numbers
 // aren't given out again.
 function fillWith(made) {
-  const first = P.exported && P.nextId + made.count < LAND ? P.nextId - 1 : 0;
+  const first = P.exported && P.nextId + made.count < WASTE ? P.nextId - 1 : 0;
   P.grid.cells = made.cells.map((v) => (isTerritory(v) ? v + first : v));
   P.nextId = Math.max(P.nextId, first + made.count + 1);
   P.names = Object.fromEntries(Object.entries(made.names).map(([id, name]) => [Number(id) + first, name]));
@@ -676,6 +678,7 @@ function setupPanels() {
   $("allLand").onclick = () => change(() => replaceAll(P.grid, SEA, LAND), { cells: true });
   $("seaColor").onchange = (e) => change(() => (P.sea = e.target.value));
   $("landColor").onchange = (e) => change(() => (P.land = e.target.value));
+  $("wasteColor").onchange = (e) => change(() => (P.waste = e.target.value));
   $("see").oninput = showPicture;
   $("addPicture").onchange = async (e) => {
     const file = e.target.files[0];
@@ -714,6 +717,7 @@ function setupPanels() {
     }, { cells: true });
   };
   $("makeUnused").onclick = () => change(() => replaceAll(P.grid, selected, LAND), { cells: true });
+  $("makeWaste").onclick = () => change(() => replaceAll(P.grid, selected, WASTE), { cells: true });
 
   $("names").addEventListener("change", (e) => {
     const id = Number(e.target.closest("li").dataset.id);

@@ -1,8 +1,9 @@
 export const SEA = 0;
 export const LAND = 65535;
+export const WASTE = 65534;
 export const CELL = 2;
 
-export const isTerritory = (v) => v !== SEA && v !== LAND;
+export const isTerritory = (v) => v !== SEA && v < WASTE;
 
 export function createGrid(width, height) {
   const w = Math.round(width / CELL), h = Math.round(height / CELL);
@@ -151,7 +152,7 @@ function reachBorder(grid, points, reach) {
 // called and which bonus it's in stay with it; pieces of unused land all become territories.
 export function cut(grid, points, newId, { reach = 8, smallest = 10 } = {}) {
   const { cells } = grid;
-  const line = [...lineCells(grid, reachBorder(grid, points, reach))].filter((i) => cells[i] !== SEA);
+  const line = [...lineCells(grid, reachBorder(grid, points, reach))].filter((i) => cells[i] !== SEA && cells[i] !== WASTE);
   const before = new Map(line.map((i) => [i, cells[i]]));
   const made = [];
   const hit = new Map();

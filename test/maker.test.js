@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { suggestGroups, suggestValue } from "../maker/bonuses.js";
 import { check } from "../maker/checks.js";
-import { linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
-import { CELL, LAND, SEA, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, patches, random } from "../maker/grid.js";
+import { connectionLines, linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
+import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, patches, random } from "../maker/grid.js";
 import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
 import { STYLE_COUNT, namer } from "../maker/names.js";
 import { newProject, parse, serialize } from "../maker/store.js";
@@ -438,4 +438,37 @@ test("joining countries lets a fitted map go below the number of countries", () 
   const { made, found } = real({ ...options, join: true });
   assert.equal(made.count, 35);
   assert.deepEqual(found.filter((x) => x.level === "rule").map((x) => x.text), []);
+});
+
+const wall = (name, pass) => ({ index: borders.wastes.findIndex((w) => w.name === name), pass });
+const overWaste = ({ p, shape }) => connectionLines(p, shape).filter(({ ends: [x, y, u, v] }) => Array.from({ length: 41 }, (_, k) => p.grid.cells[Math.floor((y + ((v - y) * k) / 40) / CELL) * p.grid.w + Math.floor((x + ((u - x) * k) / 40) / CELL)]).filter((c) => c === WASTE).length > 3);
+
+test("wastelands are off unless chosen, and block the way or leave one pass", () => {
+  const options = { codes: ["IND", "CHN", "NPL", "BTN", "BGD", "PAK", "MMR"], mode: "fitted", territories: 90 };
+  assert.ok(!real(options).p.grid.cells.includes(WASTE));
+  const closed = real({ ...options, wastes: [wall("Himalayas", false)] }), open = real({ ...options, wastes: [wall("Himalayas", true)] });
+  assert.equal(overWaste(closed).length, 0);
+  assert.equal(overWaste(open).length, 1);
+  for (const map of [closed, open]) {
+    assert.ok(map.p.grid.cells.includes(WASTE));
+    assert.deepEqual(map.found.filter((x) => x.level === "rule" || x.code === "cut-off").map((x) => x.text), []);
+    assert.ok(map.made.count > 80);
+  }
+});
+
+test("land cut off by a closed wasteland can still be reached", () => {
+  const map = real({ codes: borders.countries.filter((c) => c.continent === "South America" && c.km2 > 1500).map((c) => c.code), mode: "countries", wastes: [wall("Andes", false)] });
+  assert.ok(!map.found.some((x) => x.code === "cut-off"));
+});
+
+test("wasteland survives saving and is drawn in its own colour, never as a territory", () => {
+  const { p, shape } = real({ codes: ["FRA", "ESP", "PRT"], mode: "fitted", territories: 60, wastes: [wall("Pyrenees", true)] });
+  const again = parse(JSON.parse(JSON.stringify(serialize(p))));
+  assert.deepEqual(again.grid.cells, p.grid.cells);
+  assert.equal(again.waste, p.waste);
+  const { waste, ...older } = serialize(p);
+  assert.match(parse(JSON.parse(JSON.stringify(older))).waste, /^#/);
+  assert.ok(!shape.ids.includes(WASTE));
+  const { svg } = outputs(p);
+  assert.ok(svg.includes(`fill="${p.waste}"`) && !svg.includes(`Territory_${WASTE}"`));
 });
