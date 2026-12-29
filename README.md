@@ -69,10 +69,10 @@ npm run templates
 
 ## Strategy tips
 
-When a template is chosen, the picks page and the map planner show its tips from the
+When a template is chosen, the picks page and the planner show its tips from the
 [strategy guide](https://custom.wl-stats.com/strategy#templates) in a folded card: the settings at a
 glance, the cards, the summary, the tips and the games to study, with a link to the full strategy on
-Custom Tournaments. The map planner also finds the template from the map, game and starts when only
+Custom Tournaments. The planner also finds the template from the map, game and starts when only
 one template fits. The card remembers whether you left it open.
 
 The tips are copied into `picks/strategy.js`. Refresh them after changing the guide:
@@ -84,7 +84,7 @@ npm run strategy
 Cards are matched to the picks list by template ID, MTL ladder cards by name, and the
 `SAME_AS` list in `scripts/fetch-strategy.js` covers cards whose names differ.
 
-## Map planner (`map/`)
+## Planner (`map/`)
 
 Draws a war.app map with its bonuses and lets you number your picks, mark wastelands, and pin notes
 and arrows to territories, with undo and redo. Open in Pick combinations sends the pick list to the
@@ -213,7 +213,7 @@ can open.
 
 Makes a war.app map in the browser, for people who have never made one: draw the land or trace a
 picture, divide it into territories, connect them over water, group them into bonuses, check the
-result against war.app's rules, and export it. The page isn't in the menus yet; see `ROADMAP.md`.
+result against war.app's rules, and export it.
 
 The map is a grid of 2 × 2 pixel cells (`maker/grid.js`), each holding a territory number, sea (0) or
 unused land (65535). So territories can't overlap, and the ones that touch are found by looking.
@@ -236,7 +236,9 @@ details to a new drawing by number.
   [Set map details API](https://war.app/wiki/Set_map_details_API): `setTerritoryName`,
   `setTerritoryCenterPoint`, `addTerritoryConnection`, `addBonus` and `addTerritoryToBonus`. It never
   holds an email or API token. war.app only accepts these calls from its own pages, so this page
-  can't send them.
+  can't send them. The userscript's **Fill in from Map maker** button in war.app's map designer reads
+  this file (from 3.91.0) and sends them. It refuses a file with any other command or value, so a new
+  one needs a userscript release first.
 
 Maps are saved in the browser (IndexedDB, `wl-tools-maker`) with no expiry, and can be saved and
 opened as a project file. The picture you trace stays in the browser: it's in neither the project file

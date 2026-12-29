@@ -468,7 +468,7 @@ function buildMap() {
     legend.appendChild(li);
   }
   $("mapName").textContent = MAP.name;
-  document.title = `${MAP.name} – Map planner`;
+  document.title = `${MAP.name} – Planner`;
   applyView();
 }
 

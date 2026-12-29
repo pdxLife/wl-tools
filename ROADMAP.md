@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned work on the map planner's expansion tools and the map maker, in the order it should land. Tick items off here when they land.
+Planned work on the planner's expansion tools and the map maker, in the order it should land. Tick items off here when they land.
 
 ## 1. Deployment advice
 
@@ -81,13 +81,12 @@ Planned, not started.
 Making war.app maps without drawing software (`maker/`), one pull request per step.
 
 - [x] The editor: blank canvas, tracing a picture, territories, connections, bonuses, checks, export
-      and saved projects. The page isn't in the menus or the index yet.
+      and saved projects.
 - [x] Upload a test drawing to war.app to check what its wiki doesn't say. The sea rectangle, unused
       land, lettering and connection lines all show, territories with holes work, and a bonus made
       in the designer finds its box by name.
-- [ ] A button in the userscript that sends the details file to war.app from its map designer. Then
-      add the file format to the userscript rule in `CLAUDE.md`, and list the page in the menus and
-      the index.
+- [x] A button in the userscript (3.91.0) that sends the details file to war.app from its map
+      designer, and the page in the menus and the index.
 - [ ] Generated maps: choose the shape of the land and the number of territories, then edit.
 - [ ] Real-world borders: countries and their first-level regions from Natural Earth (public domain),
       kept in the repo so the page still makes no network requests.
