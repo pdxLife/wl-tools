@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned work on the map planner's expansion tools and the map maker, in the order it should land. Tick items off here when they land.
+Planned work on the planner's expansion tools and the map maker, in the order it should land. Tick items off here when they land.
 
 ## 1. Deployment advice
 
