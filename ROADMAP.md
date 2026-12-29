@@ -1,7 +1,6 @@
 # Roadmap
 
-Planned work on the map planner's expansion tools, in the order it should land: each step builds on
-the one before. Tick items off here when they land.
+Planned work on the map planner's expansion tools and the map maker, in the order it should land. Tick items off here when they land.
 
 ## 1. Deployment advice
 
@@ -76,6 +75,21 @@ Planned, not started.
       income or armies after N turns.
 - [ ] Try only the most promising starts: every combination is far too many to search.
 - [ ] Show the best few sets on the map, to copy into your pick list.
+
+## 6. Map maker
+
+Making war.app maps without drawing software (`maker/`), one pull request per step.
+
+- [x] The editor: blank canvas, tracing a picture, territories, connections, bonuses, checks, export
+      and saved projects. The page isn't in the menus or the index yet.
+- [ ] Upload a test drawing to war.app to check what its wiki doesn't say, such as whether the sea
+      rectangle shows.
+- [ ] A button in the userscript that sends the details file to war.app from its map designer. Then
+      add the file format to the userscript rule in `CLAUDE.md`, and list the page in the menus and
+      the index.
+- [ ] Generated maps: choose the shape of the land and the number of territories, then edit.
+- [ ] Real-world borders: countries and their first-level regions from Natural Earth (public domain),
+      kept in the repo so the page still makes no network requests.
 
 ## Not planned
 

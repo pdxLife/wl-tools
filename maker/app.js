@@ -1,0 +1,943 @@
+import { bonusColor, suggestGroups, suggestValue } from "./bonuses.js";
+import { check } from "./checks.js";
+import { BOX, connectionLines, inkOn, measure, nameOf, nextTo, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
+import { CELL, LAND, SEA, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, replaceAll } from "./grid.js";
+import { letter } from "./lettering.js";
+import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
+import { pathOf, rasterize, trace } from "./trace.js";
+
+const $ = (id) => document.getElementById(id);
+const STEPS = {
+  land: {
+    tip: "Draw where the land is. Outline it in one go or paint it, then clean up the coast. Tracing? Add your picture on the right first.",
+    tools: [["outline", "Outline land", "Draw around an area and let go: everything inside becomes land."], ["outlineSea", "Outline sea", "Draw around an area and let go: everything inside becomes sea."], ["paintLand", "Paint land", "Drag to add land."], ["paintSea", "Paint sea", "Drag to turn land into sea. This also removes territories."], ["fill", "Fill", "Click an enclosed stretch of sea to turn it into land, or unused land to turn it into sea."]],
+  },
+  territories: {
+    tip: "Divide the land into territories. Let the tool divide it for you on the right, or draw borders yourself. War.app needs at least 20; competitive maps usually have 80 to 150.",
+    tools: [["border", "Draw border", "Draw a line from edge to edge to cut the land in two. Click unused land to make it one territory."], ["grow", "Extend", "Start in a territory and drag over its neighbours to extend it."], ["new", "Paint new", "Drag over land to paint a new territory."], ["merge", "Merge", "Click a territory, then the one to add to it."], ["unuse", "Paint unused", "Drag to turn territory into unused land, such as mountains or lakes."], ["select", "Select", "Click a territory to name, split or remove it."]],
+  },
+  connections: {
+    tip: "Territories that touch are connected already. Add the connections over water: they're drawn as yellow lines, so players can see them.",
+    tools: [["link", "Connect", "Click two territories to connect them. Click the same two again to remove the connection."]],
+  },
+  bonuses: {
+    tip: "A bonus pays income to whoever holds all its territories. Bonuses of 3 to 7 territories work best, in different sizes. A usual income is the number of territories minus 1.",
+    tools: [["bonus", "Edit bonuses", "Click a territory to choose its bonus, then others to add or remove them. Drag boxes and names to move them."]],
+  },
+  check: {
+    tip: "Red problems must be fixed before War.app lets a map go public. Yellow ones are advice. The 88s show whether army numbers fit.",
+    tools: [["look", "Look around", "Click a problem to show the territories it's about."]],
+  },
+  export: {
+    tip: "Download the drawing and the details, then follow the steps on the right. You can upload an unfinished map to try it out: it stays private until you make it public.",
+    tools: [["look", "Look around", "The map as it's exported. In a game, War.app colours the territories by player."]],
+  },
+};
+const BRUSHES = ["paintLand", "paintSea", "grow", "new", "unuse"];
+const LINES = ["outline", "outlineSea", "border"];
+
+let P = null, picture = null;
+let step = "land", tool = "outline";
+let shape = null, boxes = new Map(), words = { words: [], missing: [] }, problems = [];
+let view = { x: 0, y: 0, w: 1, h: 1 };
+let undos = [], redos = [];
+let selected = null, activeBonus = null, first = null, lit = new Set();
+let space = false;
+
+function el(name, attrs = {}, parent) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  parent?.appendChild(e);
+  return e;
+}
+
+function html(name, props = {}, ...children) {
+  const e = Object.assign(document.createElement(name), props);
+  e.append(...children);
+  return e;
+}
+
+const meta = () => {
+  const { grid, id, nextId, ...rest } = P;
+  return JSON.stringify(rest);
+};
+const newId = () => P.nextId++;
+
+function dropMissing() {
+  const there = new Set(P.grid.cells);
+  for (const id of Object.keys(P.names)) if (!there.has(Number(id))) delete P.names[id];
+  P.links = P.links.filter((l) => l.every((id) => there.has(id)));
+  for (const b of P.bonuses) b.ids = b.ids.filter((id) => there.has(id));
+}
+
+let before = null;
+function begin(cells = false) {
+  before = { meta: meta(), cells: cells ? P.grid.cells.slice() : null };
+}
+
+function commit() {
+  const start = before;
+  before = null;
+  if (start.cells) {
+    shape = null;
+    dropMissing();
+  }
+  const patch = start.cells ? diff(start.cells, P.grid.cells) : null;
+  updateValues();
+  const after = meta();
+  if (after === start.meta && !patch?.at.length) return refresh();
+  undos.push({ from: start.meta, to: after, patch });
+  if (undos.length > 100) undos.shift();
+  redos = [];
+  refresh();
+  save();
+}
+
+function change(act, { cells = false } = {}) {
+  begin(cells);
+  act();
+  commit();
+}
+
+function travel(from, to, back) {
+  const entry = from.pop();
+  if (!entry) return;
+  if (entry.patch) {
+    applyDiff(P.grid.cells, entry.patch, back ? entry.patch.from : entry.patch.to);
+    shape = null;
+  }
+  Object.assign(P, JSON.parse(back ? entry.from : entry.to));
+  to.push(entry);
+  first = null;
+  refresh();
+  save();
+}
+
+function updateValues() {
+  if (!P.bonuses.some((b) => b.auto)) return;
+  const next = nextTo(P, shapeNow());
+  for (const b of P.bonuses) if (b.auto) b.value = suggestValue(b.ids, next);
+}
+
+function shapeNow() {
+  shape ??= measure(P);
+  return shape;
+}
+
+function refresh() {
+  shapeNow();
+  if (selected && !shape.outlines.has(selected)) selected = null;
+  if (first && !shape.outlines.has(first)) first = null;
+  if (activeBonus !== null && !P.bonuses.some((b) => b.id === activeBonus)) activeBonus = null;
+  boxes = placeBoxes(P, shape);
+  words = placeWords(P, shape, boxes, letter);
+  drawAll();
+  renderPanels();
+  clearTimeout(refresh.timer);
+  refresh.timer = setTimeout(renderChecks, 120);
+}
+
+const pastel = (id) => `hsl(${(235 + ((id * 137.5) % 310)) % 360} 45% ${70 + (id % 3) * 5}%)`;
+const paths = new Map();
+function drawOutlines(outlines) {
+  const land = outlines.has(LAND) ? pathOf(outlines.get(LAND)) : "";
+  $("unused").setAttribute("d", land);
+  for (const [id, p] of paths) if (!outlines.has(id)) p.remove(), paths.delete(id);
+  for (const [id, rings] of outlines) {
+    if (id === LAND) continue;
+    let p = paths.get(id);
+    if (!p) {
+      p = el("path", { class: "terr", "fill-rule": "evenodd", "data-id": id }, $("lands"));
+      p.style.fill = pastel(id);
+      paths.set(id, p);
+    }
+    const d = pathOf(rings);
+    if (p.d0 !== d) p.setAttribute("d", d), (p.d0 = d);
+  }
+}
+
+function drawAll() {
+  const [w, h] = P.size;
+  for (const id of ["sea", "picture"]) $(id).setAttribute("width", w), $(id).setAttribute("height", h);
+  $("sea").setAttribute("fill", P.sea);
+  $("unused").setAttribute("fill", P.land);
+  drawOutlines(shape.outlines);
+  const byBonus = !["land", "territories"].includes(step);
+  const bonusOf = new Map(P.bonuses.flatMap((b) => b.ids.map((id) => [id, b])));
+  const on = new Set(step === "bonuses" ? P.bonuses.find((b) => b.id === activeBonus)?.ids : [selected, first]);
+  for (const [id, p] of paths) {
+    const b = bonusOf.get(id);
+    p.style.fill = byBonus ? (b ? `color-mix(in srgb, ${b.color} 45%, #f1f1ee)` : "#d9d9d6") : pastel(id);
+    p.classList.toggle("on", on.has(id));
+    p.classList.toggle("lit", lit.has(id));
+    if (on.has(id) || lit.has(id)) $("lands").append(p);
+  }
+
+  $("links").textContent = "";
+  for (const { ends: [x1, y1, x2, y2] } of connectionLines(P, shape)) el("line", { x1, y1, x2, y2, class: "link" }, $("links"));
+
+  $("labels").textContent = "";
+  for (const [id, c] of shape.spots) {
+    const text = byBonus ? (step === "connections" ? "" : "88") : step === "territories" ? P.names[id]?.trim() : "";
+    if (text) el("text", { x: c.x, y: c.y, class: byBonus ? "label army" : "label" }, $("labels")).textContent = text;
+  }
+
+  $("boxes").textContent = $("words").textContent = "";
+  if (!byBonus || step === "connections") return;
+  for (const b of P.bonuses) {
+    const at = boxes.get(b.id);
+    if (!at) continue;
+    const g = el("g", { class: "bonus-box", "data-bonus": b.id, transform: `translate(${at.x} ${at.y})` }, $("boxes"));
+    g.classList.toggle("light", inkOn(b.color) === "#1f2937");
+    g.classList.toggle("on", b.id === activeBonus);
+    el("rect", { width: BOX, height: BOX, fill: b.color }, g);
+    el("text", { x: BOX / 2, y: BOX / 2 + 0.5 }, g).textContent = b.value;
+    el("title", {}, g).textContent = b.name;
+  }
+  for (const word of words.words) {
+    const g = el("g", { class: "word", "data-key": word.key, transform: `translate(${word.x} ${word.y})` }, $("words"));
+    el("rect", { width: word.w, height: word.h }, g);
+    el("path", { d: pathOf(shift(word.rings, 0, 0)), fill: inkOn(P.sea), "fill-rule": "evenodd" }, g);
+  }
+}
+
+function showPicture() {
+  const img = $("picture");
+  const visible = picture && ["land", "territories"].includes(step);
+  if (picture && img.getAttribute("href") !== picture) img.setAttribute("href", picture);
+  if (!picture) img.removeAttribute("href");
+  img.style.display = visible ? "" : "none";
+  $("frame").style.setProperty("--fill", visible ? 1 - $("see").value / 100 : 1);
+  $("pictureOn").hidden = !picture;
+  $("pictureOff").hidden = !!picture;
+}
+
+function setStep(name) {
+  step = name;
+  lit = new Set();
+  selected = first = null;
+  for (const b of $("steps").children) {
+    b.classList.toggle("on", b.dataset.step === name);
+    if (b.dataset.step === name) b.setAttribute("aria-current", "step");
+    else b.removeAttribute("aria-current");
+  }
+  $("stepTip").textContent = STEPS[name].tip;
+  $("tools").replaceChildren(...STEPS[name].tools.map(([id, label]) => {
+    const b = html("button", { type: "button", textContent: label });
+    b.dataset.tool = id;
+    return b;
+  }));
+  $("tools").hidden = STEPS[name].tools.length < 2;
+  setTool(STEPS[name].tools[0][0]);
+  showPicture();
+  drawAll();
+  renderPanels();
+}
+
+function setTool(name) {
+  tool = name;
+  if (tool !== "select") selected = null;
+  first = null;
+  for (const b of $("tools").children) b.classList.toggle("on", b.dataset.tool === name), b.setAttribute("aria-pressed", b.dataset.tool === name);
+  $("brushRow").hidden = !BRUSHES.includes(name);
+  $("frame").classList.toggle("draws", BRUSHES.includes(name) || LINES.includes(name) || name === "fill");
+  $("frame").classList.toggle("placing", name === "bonus");
+  $("cursor").setAttribute("r", 0);
+  hint();
+}
+
+function hint(text, warn = false) {
+  clearTimeout(hint.timer);
+  $("hint").textContent = text ?? STEPS[step].tools.find(([id]) => id === tool)[2];
+  $("hint").classList.toggle("warn", warn);
+  if (text) hint.timer = setTimeout(hint, 5000);
+}
+
+function renderPanels() {
+  for (const card of document.querySelectorAll("[data-panel]")) card.hidden = !card.dataset.panel.split(" ").includes(step);
+  $("selectedCard").hidden = step !== "territories" || !selected;
+  if (selected) $("selectedTitle").textContent = nameOf(P, selected);
+  $("undo").disabled = !undos.length;
+  $("redo").disabled = !redos.length;
+  for (const [id, value] of [["mapName", P.name], ["seaColor", P.sea], ["landColor", P.land]]) if (document.activeElement !== $(id)) $(id).value = value;
+  $("showTitle").checked = P.showTitle;
+  $("showNames").checked = P.showNames;
+  if (step === "territories") renderNames();
+  if (step === "connections") renderLinks();
+  if (step === "bonuses") renderBonuses();
+  if (step === "export") renderExport();
+}
+
+function renderNames() {
+  const list = $("names");
+  const key = shape.ids.join();
+  if (list.dataset.key !== key) {
+    list.dataset.key = key;
+    list.replaceChildren(...shape.ids.map((id) => {
+      const input = html("input", { type: "text", maxLength: 80, autocomplete: "off", spellcheck: false });
+      input.setAttribute("aria-label", `Name of territory ${id}`);
+      const li = html("li", {}, html("span", { className: "no", textContent: id }), input);
+      li.dataset.id = id;
+      return li;
+    }));
+  }
+  for (const li of list.children) {
+    const id = Number(li.dataset.id), input = li.lastChild;
+    if (document.activeElement !== input || input.value.trim() === (P.names[id] ?? "")) input.value = P.names[id] ?? "";
+    li.classList.toggle("on", id === selected);
+  }
+  const named = shape.ids.filter((id) => P.names[id]?.trim()).length;
+  $("nameCount").textContent = shape.ids.length ? `${named} of ${shape.ids.length} named` : "";
+  $("nameHelp").textContent = shape.ids.length ? "Press Enter to go to the next one." : "Territories appear here once you've made some.";
+}
+
+function renderLinks() {
+  $("linkCount").textContent = P.links.length || "";
+  $("linkList").replaceChildren(...P.links.map(([a, b]) => {
+    const remove = html("button", { type: "button", className: "icon-btn", textContent: "×", title: "Remove" });
+    remove.setAttribute("aria-label", `Remove the connection between ${nameOf(P, a)} and ${nameOf(P, b)}`);
+    remove.onclick = () => change(() => (P.links = P.links.filter((l) => !(l[0] === a && l[1] === b))));
+    const show = html("button", { type: "button", className: "link-btn text", textContent: `${nameOf(P, a)} – ${nameOf(P, b)}` });
+    show.onclick = () => light([a, b]);
+    return html("li", {}, show, remove);
+  }));
+  if (!P.links.length) $("linkList").replaceChildren(html("li", { className: "muted", textContent: "None yet." }));
+}
+
+function renderBonuses() {
+  const next = nextTo(P, shape);
+  const list = $("bonusList");
+  const key = P.bonuses.map((b) => b.id).join();
+  if (list.dataset.key !== `${P.id} ${key}`) {
+    list.dataset.key = `${P.id} ${key}`;
+    list.replaceChildren(...P.bonuses.map(({ id }) => {
+      const field = (type, prop, label) => {
+        const input = html("input", { type, title: label, autocomplete: "off" });
+        input.setAttribute("aria-label", label);
+        input.dataset.prop = prop;
+        return input;
+      };
+      const remove = html("button", { type: "button", className: "icon-btn", textContent: "×", title: "Delete bonus" });
+      remove.setAttribute("aria-label", "Delete bonus");
+      const li = html("li", {}, field("color", "color", "Colour"), field("text", "name", "Bonus name"), field("number", "value", "Income"), remove, html("span", { className: "sub" }));
+      li.dataset.id = id;
+      return li;
+    }));
+  }
+  P.bonuses.forEach((b, k) => {
+    const li = list.children[k];
+    for (const input of li.querySelectorAll("input")) if (document.activeElement !== input || input.type !== "text") input.value = b[input.dataset.prop];
+    li.classList.toggle("on", b.id === activeBonus);
+    const wanted = suggestValue(b.ids, next);
+    const sub = li.querySelector(".sub");
+    sub.replaceChildren(`${b.ids.length} ${b.ids.length === 1 ? "territory" : "territories"}`);
+    if (b.value !== wanted) {
+      const use = html("button", { type: "button", className: "link-btn", textContent: `Use suggested +${wanted}` });
+      use.dataset.use = 1;
+      sub.append(" · ", use);
+    }
+  });
+  const held = new Set(P.bonuses.flatMap((b) => b.ids));
+  const left = shape.ids.length - held.size;
+  $("bonusCount").textContent = !shape.ids.length ? "" : left ? `${left} ${left === 1 ? "territory" : "territories"} left` : "Every territory has one";
+  $("suggest").disabled = !left;
+  const lost = words.missing.length;
+  $("wordNote").textContent = `War.app draws territories over lettering, so names go on the sea or unused land.${lost ? ` No room nearby for ${lost} ${lost === 1 ? "name" : "names"}.` : ""}`;
+}
+
+function renderChecks() {
+  if (!P) return;
+  const svg = toSvg(P, shape, boxes, words.words);
+  problems = check(P, shape, { boxes, words, bytes: new Blob([svg]).size });
+  const rules = problems.filter((p) => p.level === "rule");
+  $("problems").hidden = !rules.length;
+  $("problems").textContent = rules.length;
+  $("problems").title = `${rules.length} to fix`;
+  for (const [id, list, fine] of [["ruleList", rules, "Everything War.app asks for is in place."], ["adviceList", problems.filter((p) => p.level === "advice"), "Nothing to point out."]]) {
+    $(id).replaceChildren(...list.map((p) => {
+      const go = html("button", { type: "button", className: "link-btn", textContent: p.text });
+      go.onclick = () => {
+        if (p.ids.length) light(p.ids);
+        else if (p.step !== "check") setStep(p.step);
+      };
+      return html("li", {}, go);
+    }));
+    if (!list.length) $(id).replaceChildren(html("li", { className: "ok", textContent: fine }));
+  }
+  if (step === "export") renderExport();
+}
+
+function renderExport() {
+  const n = problems.filter((p) => p.level === "rule").length;
+  $("exportState").textContent = n ? `${n} ${n === 1 ? "problem" : "problems"} to fix before the map can go public. You can still upload it to try it out.` : "The map meets War.app's written rules.";
+  $("getSvg").disabled = $("getDetails").disabled = !shape.ids.length;
+}
+
+function light(ids) {
+  lit = new Set(ids);
+  drawAll();
+}
+
+function applyView() {
+  $("map").setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+}
+
+function fit() {
+  view = { x: 0, y: 0, w: P.size[0], h: P.size[1] };
+  applyView();
+}
+
+function clampView() {
+  view.x = Math.min(Math.max(view.x, 0), P.size[0] - view.w);
+  view.y = Math.min(Math.max(view.y, 0), P.size[1] - view.h);
+}
+
+function zoom(factor, cx = view.x + view.w / 2, cy = view.y + view.h / 2) {
+  const nw = Math.min(P.size[0], Math.max(P.size[0] / 16, view.w / factor)), k = nw / view.w;
+  view = { x: cx - (cx - view.x) * k, y: cy - (cy - view.y) * k, w: nw, h: view.h * k };
+  clampView();
+  applyView();
+}
+
+function toMap(e) {
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($("map").getScreenCTM().inverse());
+  return [p.x, p.y];
+}
+
+const toCell = ([x, y]) => [x / CELL, y / CELL];
+const indexAt = ([x, y]) => {
+  const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+  return cx < 0 || cy < 0 || cx >= P.grid.w || cy >= P.grid.h ? -1 : cy * P.grid.w + cx;
+};
+const valueAt = (p) => P.grid.cells[indexAt(p)] ?? SEA;
+
+let action = null;
+function startStroke(p) {
+  if (BRUSHES.includes(tool)) {
+    let value = { paintLand: LAND, paintSea: SEA, unuse: LAND }[tool], allowed = isTerritory;
+    if (tool === "paintLand") allowed = (v) => v === SEA;
+    if (tool === "paintSea") allowed = (v) => v !== SEA;
+    if (tool === "grow") {
+      value = valueAt(p);
+      if (!isTerritory(value)) return hint("Start inside the territory you want to extend.", true);
+    }
+    if (tool === "grow" || tool === "new") allowed = (v) => v !== SEA;
+    begin(true);
+    if (tool === "new") value = newId();
+    action = { kind: "brush", value, allowed, last: toCell(p) };
+    brush(p);
+  } else action = { kind: "line", points: [p] };
+}
+
+let frameAsked = false;
+function brush(p) {
+  const at = toCell(p);
+  paint(P.grid, [action.last, at], $("brush").value / 2 / CELL, action.value, action.allowed);
+  action.last = at;
+  if (frameAsked) return;
+  frameAsked = true;
+  requestAnimationFrame(() => {
+    frameAsked = false;
+    if (action?.kind === "brush") drawOutlines(trace(P.grid, { cell: CELL }));
+  });
+}
+
+function endStroke() {
+  const { kind, points } = action;
+  action = null;
+  $("stroke").setAttribute("d", "");
+  if (kind === "brush") {
+    absorbSpecks(P.grid);
+    return commit();
+  }
+  if (tool === "border") return endBorder(points);
+  if (points.length < 3) return;
+  change(() => {
+    const inside = rasterize([points], P.grid.w, P.grid.h, CELL);
+    const { cells } = P.grid;
+    const land = tool === "outline";
+    for (let i = 0; i < cells.length; i++) if (inside[i] && (!land || cells[i] === SEA)) cells[i] = land ? LAND : SEA;
+    absorbSpecks(P.grid);
+  }, { cells: true });
+}
+
+function endBorder(points) {
+  const length = points.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
+  if (length < 6) {
+    const v = valueAt(points[0]);
+    if (v === LAND) change(() => fill(P.grid, indexAt(points[0]), newId()), { cells: true });
+    else if (v === SEA) hint("There's no land here. Draw some in step 1.", true);
+    return;
+  }
+  let made = [];
+  change(() => (made = cut(P.grid, points.map(toCell), newId)), { cells: true });
+  if (!made.length) hint("That line didn't cut anything in two. Draw it all the way from one edge to another.", true);
+}
+
+function click(p, target) {
+  const id = valueAt(p);
+  if (tool === "fill") {
+    const i = indexAt(p);
+    if (isTerritory(id)) return hint("This is a territory already. Use Paint sea to remove it.", true);
+    return change(() => fill(P.grid, i, id === SEA ? LAND : SEA), { cells: true });
+  }
+  if (tool === "look") return light([]);
+  if (tool === "bonus") return clickBonus(id, target);
+  if (!isTerritory(id)) {
+    selected = first = null;
+    drawAll();
+    return renderPanels();
+  }
+  if (tool === "select") {
+    selected = id;
+    drawAll();
+    renderPanels();
+    const row = $("names").querySelector(`[data-id="${id}"]`);
+    row?.scrollIntoView({ block: "nearest" });
+    row?.lastChild.focus({ preventScroll: true });
+    return;
+  }
+  if (!first || first === id) {
+    first = first === id ? null : id;
+    return drawAll();
+  }
+  const a = first;
+  first = null;
+  if (tool === "merge") {
+    change(() => replaceAll(P.grid, id, a), { cells: true });
+    hint(`${nameOf(P, a)} is now one territory with it.`);
+    return;
+  }
+  if (shape.touching.some(([x, y]) => (x === a && y === id) || (x === id && y === a))) {
+    drawAll();
+    return hint("These two touch, so they're connected already.", true);
+  }
+  const has = (l) => l.includes(a) && l.includes(id);
+  change(() => (P.links = P.links.some(has) ? P.links.filter((l) => !has(l)) : [...P.links, [Math.min(a, id), Math.max(a, id)]]));
+}
+
+function addBonus(ids = []) {
+  const id = Math.max(0, ...P.bonuses.map((b) => b.id)) + 1;
+  const names = new Set(P.bonuses.map((b) => b.name));
+  let n = P.bonuses.length + 1;
+  while (names.has(`Bonus ${n}`)) n++;
+  P.bonuses.push({ id, name: `Bonus ${n}`, value: 0, auto: true, color: bonusColor(id), ids, box: null, nameAt: null });
+  return id;
+}
+
+function clickBonus(id, target) {
+  const box = target?.closest?.(".bonus-box");
+  if (box) return chooseBonus(Number(box.dataset.bonus));
+  if (!isTerritory(id)) return chooseBonus(null);
+  const home = P.bonuses.find((b) => b.ids.includes(id));
+  const active = P.bonuses.find((b) => b.id === activeBonus);
+  if (!active && home) return chooseBonus(home.id);
+  change(() => {
+    if (!active) return (activeBonus = addBonus([id]));
+    if (home) home.ids = home.ids.filter((x) => x !== id);
+    if (home !== active) active.ids.push(id);
+  });
+}
+
+function chooseBonus(id) {
+  activeBonus = id;
+  drawAll();
+  renderBonuses();
+  $("bonusList").querySelector("li.on")?.scrollIntoView({ block: "nearest" });
+}
+
+function setupPointer() {
+  const svg = $("map"), frame = $("frame");
+  let pan = null, press = null, drag = null;
+  svg.addEventListener("contextmenu", (e) => e.preventDefault());
+  svg.addEventListener("pointerdown", (e) => {
+    if (action || pan || drag) return;
+    svg.setPointerCapture(e.pointerId);
+    document.activeElement?.blur?.();
+    const p = toMap(e);
+    if (space || e.button === 1 || e.button === 2) {
+      e.preventDefault();
+      pan = { x: e.clientX, y: e.clientY, ...{ vx: view.x, vy: view.y } };
+      return;
+    }
+    if (e.button !== 0) return;
+    if (BRUSHES.includes(tool) || LINES.includes(tool)) return startStroke(p);
+    const piece = tool === "bonus" && e.target.closest(".bonus-box, .word");
+    press = { x: e.clientX, y: e.clientY, p, target: e.target };
+    if (piece) drag = { piece, start: p, key: piece.dataset.bonus ?? piece.dataset.key, word: !piece.dataset.bonus, moved: false };
+  });
+  svg.addEventListener("pointermove", (e) => {
+    const p = toMap(e);
+    if (BRUSHES.includes(tool)) for (const [k, v] of [["cx", p[0]], ["cy", p[1]], ["r", $("brush").value / 2]]) $("cursor").setAttribute(k, v);
+    if (action?.kind === "brush") {
+      for (const c of e.getCoalescedEvents?.() ?? []) brush(toMap(c));
+      return brush(p);
+    }
+    if (action) {
+      const last = action.points.at(-1);
+      if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.5) return;
+      action.points.push(p);
+      const area = tool !== "border";
+      $("stroke").classList.toggle("area", area);
+      return $("stroke").setAttribute("d", `M${action.points.map((q) => q.map((v) => v.toFixed(1)).join(" ")).join("L")}${area ? "Z" : ""}`);
+    }
+    if (press && !pan && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) {
+      if (drag) drag.moved = true;
+      else pan = { x: press.x, y: press.y, vx: view.x, vy: view.y };
+    }
+    if (drag?.moved) {
+      const at = drag.word ? words.words.find((w) => String(w.key) === drag.key) : boxes.get(Number(drag.key));
+      drag.to = [Math.round(at.x + p[0] - drag.start[0]), Math.round(at.y + p[1] - drag.start[1])];
+      drag.piece.setAttribute("transform", `translate(${drag.to.join(" ")})`);
+      return;
+    }
+    if (pan) {
+      frame.classList.add("moving");
+      const scale = svg.getScreenCTM().a;
+      view.x = pan.vx - (e.clientX - pan.x) / scale;
+      view.y = pan.vy - (e.clientY - pan.y) / scale;
+      clampView();
+      applyView();
+    }
+  });
+  const stop = (e) => {
+    frame.classList.remove("moving");
+    const wasPan = pan, wasDrag = drag, wasPress = press;
+    pan = drag = press = null;
+    if (action) return endStroke();
+    if (wasDrag?.moved) {
+      const { key, word, to } = wasDrag;
+      return change(() => {
+        if (key === "title") P.titleAt = to;
+        else P.bonuses.find((b) => b.id === Number(key))[word ? "nameAt" : "box"] = to;
+      });
+    }
+    if (wasPan || !wasPress || e.type === "pointercancel") return;
+    click(wasPress.p, wasPress.target);
+  };
+  svg.addEventListener("pointerup", stop);
+  svg.addEventListener("pointercancel", stop);
+  svg.addEventListener("pointerleave", () => $("cursor").setAttribute("r", 0));
+  svg.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    zoom(Math.exp(-e.deltaY * 0.0015), ...toMap(e));
+  }, { passive: false });
+}
+
+const unusedCells = () => [...P.grid.cells.keys()].filter((i) => P.grid.cells[i] === LAND);
+
+function setupPanels() {
+  $("steps").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) setStep(b.dataset.step);
+  });
+  $("tools").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    setTool(b.dataset.tool);
+    drawAll();
+    renderPanels();
+  });
+  $("undo").onclick = () => travel(undos, redos, true);
+  $("redo").onclick = () => travel(redos, undos, false);
+  $("zoomIn").onclick = () => zoom(1.5);
+  $("zoomOut").onclick = () => zoom(1 / 1.5);
+  $("zoomReset").onclick = fit;
+
+  $("allLand").onclick = () => change(() => replaceAll(P.grid, SEA, LAND), { cells: true });
+  $("seaColor").onchange = (e) => change(() => (P.sea = e.target.value));
+  $("landColor").onchange = (e) => change(() => (P.land = e.target.value));
+  $("see").oninput = showPicture;
+  $("addPicture").onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      picture = (await readPicture(file)).url;
+      showPicture();
+      save();
+    } catch (err) {
+      hint(err.message, true);
+    }
+  };
+  $("dropPicture").onclick = () => {
+    picture = null;
+    showPicture();
+    save();
+  };
+
+  $("divideForm").onsubmit = (e) => {
+    e.preventDefault();
+    const area = unusedCells();
+    if (!area.length) return hint("There's no unused land to divide. Draw land in step 1, or select a territory to split it.", true);
+    const n = Math.min(300, Math.max(1, Math.round(Number($("divideInto").value) || 1)));
+    change(() => divide(P.grid, area, n, newId), { cells: true });
+  };
+  $("splitForm").onsubmit = (e) => {
+    e.preventDefault();
+    const id = selected, area = [...P.grid.cells.keys()].filter((i) => P.grid.cells[i] === id);
+    const n = Math.min(30, Math.max(2, Math.round(Number($("splitInto").value) || 2)));
+    change(() => {
+      const made = divide(P.grid, area, n, newId);
+      replaceAll(P.grid, made[0], id);
+      const home = P.bonuses.find((b) => b.ids.includes(id));
+      home?.ids.push(...made.slice(1));
+    }, { cells: true });
+  };
+  $("makeUnused").onclick = () => change(() => replaceAll(P.grid, selected, LAND), { cells: true });
+
+  $("names").addEventListener("change", (e) => {
+    const id = Number(e.target.closest("li").dataset.id);
+    change(() => (P.names[id] = e.target.value.trim()));
+  });
+  $("names").addEventListener("focusin", (e) => {
+    const id = Number(e.target.closest("li").dataset.id);
+    if (selected === id) return;
+    selected = id;
+    drawAll();
+    renderPanels();
+  });
+  $("names").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const next = e.target.closest("li").nextElementSibling?.lastChild;
+    if (next) next.focus();
+    else e.target.blur();
+  });
+
+  $("newBonus").onclick = () => change(() => (activeBonus = addBonus()));
+  $("suggest").onclick = () => change(() => {
+    const held = new Set(P.bonuses.flatMap((b) => b.ids));
+    const free = shape.ids.filter((id) => !held.has(id));
+    for (const ids of suggestGroups(free, nextTo(P, shape), shape.spots)) addBonus(ids);
+    activeBonus = null;
+  });
+  const list = $("bonusList");
+  const bonusOf = (e) => P.bonuses.find((b) => b.id === Number(e.target.closest("li")?.dataset.id));
+  list.addEventListener("change", (e) => {
+    const b = bonusOf(e), { prop } = e.target.dataset;
+    change(() => {
+      if (prop === "value") (b.value = Math.max(-1000, Math.min(1000, Math.round(Number(e.target.value) || 0)))), (b.auto = false);
+      else b[prop] = e.target.value.trim();
+    });
+  });
+  list.addEventListener("focusin", (e) => {
+    const b = bonusOf(e);
+    if (b && b.id !== activeBonus && e.target.matches("input")) chooseBonus(b.id);
+  });
+  list.addEventListener("click", (e) => {
+    const b = bonusOf(e);
+    if (!b) return;
+    if (e.target.closest(".icon-btn")) return change(() => (P.bonuses = P.bonuses.filter((x) => x !== b)));
+    if (e.target.dataset.use) return change(() => (b.auto = true));
+    if (!e.target.matches("input")) chooseBonus(b.id);
+  });
+  $("showTitle").onchange = (e) => change(() => (P.showTitle = e.target.checked));
+  $("showNames").onchange = (e) => change(() => (P.showNames = e.target.checked));
+  $("resetPlaces").onclick = () => change(() => {
+    P.titleAt = null;
+    for (const b of P.bonuses) b.box = b.nameAt = null;
+  });
+
+  $("getSvg").onclick = () => download(toSvg(P, shape, boxes, words.words), "svg", "image/svg+xml");
+  $("getDetails").onclick = () => download(JSON.stringify(toDetails(P, shape), null, 1), "details.json", "application/json");
+  $("saveFile").onclick = () => download(JSON.stringify(serialize(P)), "project.json", "application/json");
+  $("mapName").onchange = (e) => change(() => (P.name = e.target.value.trim()));
+}
+
+function setupKeys() {
+  const mac = /Mac|iP/.test(navigator.platform);
+  if (mac) $("undoKey").textContent = "⌘Z", $("redoKey").textContent = "⇧⌘Z";
+  document.addEventListener("keydown", (e) => {
+    if (!P || $("editor").hidden || action) return;
+    const typing = e.target.closest?.("input:not([type=range]):not([type=checkbox]):not([type=color]), textarea, select");
+    if (typing) return;
+    const key = e.key.toLowerCase();
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && (key === "z" || (key === "y" && !e.shiftKey))) {
+      e.preventDefault();
+      if (key === "z" && !e.shiftKey) travel(undos, redos, true);
+      else travel(redos, undos, false);
+      return;
+    }
+    if (e.key === " " && !e.target.closest?.("button, a, input")) e.preventDefault(), (space = true);
+    if (e.key === "[" || e.key === "]") $("brush").value = Number($("brush").value) + (e.key === "[" ? -6 : 6);
+    if (e.key === "Escape") {
+      selected = first = activeBonus = null;
+      lit = new Set();
+      drawAll();
+      renderPanels();
+    }
+  });
+  document.addEventListener("keyup", (e) => e.key === " " && (space = false));
+  window.addEventListener("blur", () => (space = false));
+}
+
+function download(text, ending, type) {
+  const slug = P.name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "map";
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  html("a", { href: url, download: `${slug}.${ending}` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function readPicture(file) {
+  return new Promise((resolve, reject) => {
+    const wrong = () => reject(new Error("This picture can't be opened. Try a PNG or JPG."));
+    const reader = new FileReader();
+    reader.onerror = wrong;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = wrong;
+      img.onload = () => resolve({ url: reader.result, w: img.naturalWidth, h: img.naturalHeight });
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function save() {
+  $("saved").textContent = "Saving…";
+  clearTimeout(save.timer);
+  save.timer = setTimeout(saveNow, 400);
+}
+
+async function saveNow() {
+  if (!save.timer || !P) return;
+  clearTimeout(save.timer);
+  save.timer = null;
+  try {
+    await saveProject(P, picture);
+    $("saved").textContent = "Saved in this browser.";
+    renderProjects();
+  } catch {
+    $("saved").textContent = "This browser couldn't save the map. Save a project file so you don't lose it.";
+  }
+}
+
+async function open(project, image) {
+  await saveNow();
+  P = project;
+  picture = image ?? null;
+  shape = null;
+  undos = [];
+  redos = [];
+  activeBonus = null;
+  $("start").hidden = $("lede").hidden = true;
+  $("editor").hidden = false;
+  $("saved").textContent = "Saved in this browser.";
+  fit();
+  shapeNow();
+  setStep("land");
+  refresh();
+  renderProjects();
+}
+
+async function renderProjects() {
+  let list = [];
+  try {
+    list = await listProjects();
+  } catch {}
+  $("projects").replaceChildren(...list.map((r) => {
+    const name = r.name || "Unnamed map";
+    const go = html("button", { type: "button", className: "link-btn text", textContent: name });
+    go.onclick = () => openSaved(r.id);
+    const remove = html("button", { type: "button", className: "icon-btn", textContent: "×", title: "Delete" });
+    remove.setAttribute("aria-label", `Delete ${name}`);
+    remove.onclick = async () => {
+      const record = await loadProject(r.id);
+      if (P?.id === r.id) {
+        clearTimeout(save.timer);
+        save.timer = null;
+        P = null;
+        showStart();
+      }
+      await deleteProject(r.id);
+      renderProjects();
+      toast(`Deleted ${name}.`, async () => {
+        await restoreProject(record);
+        renderProjects();
+      });
+    };
+    return html("li", {}, go, html("span", { className: "small", textContent: P?.id === r.id ? "open now" : new Date(r.updated).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) }), remove);
+  }));
+  if (!list.length) $("projects").replaceChildren(html("li", { className: "muted", textContent: "None yet." }));
+}
+
+async function openSaved(id) {
+  try {
+    await saveNow();
+    const r = await loadProject(id);
+    await open(parse(r.project), r.picture);
+    window.scrollTo({ top: 0 });
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+function toast(text, undo) {
+  clearTimeout(toast.timer);
+  const [span, button] = $("toast").children;
+  span.textContent = text;
+  button.hidden = !undo;
+  button.onclick = () => {
+    $("toast").hidden = true;
+    undo();
+  };
+  $("toast").hidden = false;
+  toast.timer = setTimeout(() => ($("toast").hidden = true), 7000);
+}
+
+function showStart() {
+  $("start").hidden = $("lede").hidden = false;
+  $("editor").hidden = !P;
+  $("newName").focus();
+  window.scrollTo({ top: 0 });
+}
+
+function setupProjects() {
+  $("showStart").onclick = showStart;
+  $("newForm").onsubmit = async (e) => {
+    e.preventDefault();
+    let [width, height] = $("newSize").value.split("x").map(Number), image = null;
+    const file = $("newPicture").files[0];
+    if (file) {
+      try {
+        const { url, w, h } = await readPicture(file);
+        const k = Math.sqrt((width * height) / (w * h));
+        const size = (v, [min, max]) => 2 * Math.round(Math.min(max, Math.max(min, v * k)) / 2);
+        [width, height, image] = [size(w, LIMITS.width), size(h, LIMITS.height), url];
+      } catch (err) {
+        return toast(err.message);
+      }
+    }
+    const project = newProject({ name: $("newName").value.trim(), width, height });
+    await open(project, image);
+    save();
+    $("newForm").reset();
+  };
+  $("openFile").onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const project = parse(JSON.parse(await file.text()));
+      const known = await loadProject(project.id).catch(() => null);
+      if (known) project.id = crypto.randomUUID();
+      await open(project);
+      save();
+      window.scrollTo({ top: 0 });
+    } catch (err) {
+      toast(err instanceof SyntaxError ? "This isn't a Map maker project file." : err.message);
+    }
+  };
+  document.addEventListener("visibilitychange", () => document.hidden && saveNow());
+  window.addEventListener("pagehide", saveNow);
+}
+
+setupPointer();
+setupPanels();
+setupKeys();
+setupProjects();
+const recent = await listProjects().catch(() => []);
+if (recent.length) await openSaved(recent[0].id);
+if (!P) showStart();
+renderProjects();

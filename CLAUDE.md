@@ -1,5 +1,8 @@
 # Project conventions
 
+- **Ask until certain.** Before planning or building, ask about everything that is unclear and would
+  change the result, and keep asking until nothing is. Look up what the code or docs can answer
+  instead of asking.
 - **Always open a pull request.** After committing on a branch other than `main`, push the branch
   and open a pull request against `main` (or update the open one) without asking first. Never
   commit or push directly to `main`, and merge a pull request only when asked to.
