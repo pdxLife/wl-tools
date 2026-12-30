@@ -7,7 +7,7 @@ import { letter } from "./lettering.js";
 import { chosenBorders, loadPicker, setupPicker, showMode } from "./picker.js";
 import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
-import { fromBorders } from "./world.js";
+import { fromBorders, listed } from "./world.js";
 
 const $ = (id) => document.getElementById(id);
 const STEPS = {
@@ -972,6 +972,7 @@ async function startFromBorders(size) {
   save();
   $("newName").value = "";
   window.scrollTo({ top: 0 });
+  if (made.noPass.length) toast(`No pass over ${listed(made.noPass)}: no two territories face each other there without already touching. More territories can help.`);
 }
 
 function setupProjects() {

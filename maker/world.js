@@ -2,7 +2,7 @@ import { neighbours, suggestGroups } from "./bonuses.js";
 import { ROOM } from "./checks.js";
 import { linkName, measure } from "./export.js";
 import { waterLinks, widenContacts } from "./generate.js";
-import { besideWaste, findPasses, raiseWalls, settleSides } from "./wastes.js";
+import { besideWaste, findPasses, raiseWalls, settleSides, withoutPass } from "./wastes.js";
 import { CELL, LAND, SEA, WASTE, census, centres, createGrid, divide, eachNear, isTerritory, patches } from "./grid.js";
 
 export const MODES = { fitted: "Regions, fitted to a number", regions: "Regions as they are", countries: "Whole countries" };
@@ -290,7 +290,7 @@ function dropTight(grid) {
   }
 }
 
-const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]);
+export const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]);
 
 function makeBonuses(shape, land, next, byCountry, rand) {
   const { ids, spots, area } = shape;
@@ -391,12 +391,12 @@ export function fromBorders(borders, { codes, mode, territories = 100, context =
   const lakes = new Uint8Array(cells.length);
   for (const { value, cells: patch } of patches(water).list) if (value && patch.length > Math.max(60, typical * 0.15)) for (const i of patch) if (cells[i] !== SEA) (cells[i] = SEA), (lakes[i] = 1);
 
-  const areas = wastes.map(({ index, pass }) => ({ pass, outlines: borders.wastes[index].outlines.map(project).filter(Boolean).map((ring) => place([ring])[0]) }));
-  let marks = null;
+  const areas = wastes.map(({ index, pass }) => ({ name: borders.wastes[index].name, pass, outlines: borders.wastes[index].outlines.map(project).filter(Boolean).map((ring) => place([ring])[0]) }));
+  let walls = null;
   if (areas.length) {
     const before = new Map();
     for (const v of cells) if (isTerritory(v)) before.set(land.get(v).country, (before.get(land.get(v).country) ?? 0) + 1);
-    marks = raiseWalls(grid, areas, typical, rand);
+    walls = raiseWalls(grid, areas, typical, rand);
     settleSides(grid, land, before, typical);
   }
 
@@ -421,8 +421,9 @@ export function fromBorders(borders, { codes, mode, territories = 100, context =
     cells[i] = order.get(cells[i]);
   }
   const shape = measure({ grid });
-  const passes = marks ? findPasses(grid, shape, marks, areas) : [];
+  const passes = walls ? findPasses(grid, shape, walls, areas) : [];
   const links = waterLinks(grid, shape, passes);
+  const noPass = walls ? withoutPass(grid, shape, walls, areas, links) : [];
   const next = neighbours(shape.ids, shape.touching, links.slice(passes.length));
   const names = {}, taken = new Set();
   const often = new Map();
@@ -437,7 +438,7 @@ export function fromBorders(borders, { codes, mode, territories = 100, context =
     names[id] = title;
   }
   const bonuses = makeBonuses(shape, byNumber, next, mode === "countries", rand);
-  return { width, height, cells, count: shape.ids.length, names, links, bonuses, title: titleOf(chosen) };
+  return { width, height, cells, count: shape.ids.length, names, links, noPass, bonuses, title: titleOf(chosen) };
 }
 
 function titleOf(chosen) {

@@ -456,6 +456,21 @@ test("wastelands are off unless chosen, and block the way or leave one pass", ()
   }
 });
 
+test("large territories beside a wasteland still get their pass", () => {
+  const codes = "AFG PAK IND NPL BTN BGD LKA CHN MNG PRK KOR JPN TWN MMR THA LAO KHM VNM".split(" ");
+  for (const territories of [70, 78]) {
+    const map = real({ codes, mode: "fitted", territories, join: true, wastes: [wall("Himalayas", true)] });
+    assert.equal(overWaste(map).length, 1);
+    assert.deepEqual(map.made.noPass, []);
+  }
+});
+
+test("a wasteland where no pass is possible is reported, a closed one isn't", () => {
+  const options = { codes: ["CHN", "MNG"], mode: "countries" };
+  assert.deepEqual(real({ ...options, wastes: [wall("Gobi Desert", true)] }).made.noPass, ["Gobi Desert"]);
+  assert.deepEqual(real({ ...options, wastes: [wall("Gobi Desert", false)] }).made.noPass, []);
+});
+
 test("land cut off by a closed wasteland can still be reached", () => {
   const map = real({ codes: borders.countries.filter((c) => c.continent === "South America" && c.km2 > 1500).map((c) => c.code), mode: "countries", wastes: [wall("Andes", false)] });
   assert.ok(!map.found.some((x) => x.code === "cut-off"));
