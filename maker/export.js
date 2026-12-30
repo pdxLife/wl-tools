@@ -1,10 +1,10 @@
 import { nearest } from "../planner/links.js";
 import { neighbours } from "./bonuses.js";
-import { CELL, LAND, WASTE, census, centres, isTerritory } from "./grid.js";
+import { CELL, LAND, WASTE, census, centres, isTerritory, lineCells } from "./grid.js";
 import { pathOf, trace } from "./trace.js";
 
 export const BOX = 16;
-export const LINE = "#e0b800";
+export const LINE = "#e0b800", PASS_WIDTH = 5;
 const TITLE_SIZE = 34, NAME_SIZE = 13;
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -26,16 +26,20 @@ export const nextTo = (project, shape) => neighbours(shape.ids, shape.touching, 
 export function connectionLines(project, shape) {
   return project.links.filter(([a, b]) => shape.outlines.has(a) && shape.outlines.has(b)).map(([a, b]) => {
     const { from, to } = nearest(shape.outlines.get(a).flat(), shape.outlines.get(b).flat());
-    return { a, b, ends: [...from, ...to] };
+    const pass = [...lineCells(project.grid, [from, to].map((p) => p.map((v) => v / CELL)))].some((i) => project.grid.cells[i] === WASTE);
+    return { a, b, ends: [...from, ...to], pass };
   });
 }
 
 const overlaps = (a, b, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 
+const distance = (a, b) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
+
 function linePoints(project, shape) {
-  return connectionLines(project, shape).flatMap(({ ends: [x1, y1, x2, y2] }) => {
+  return connectionLines(project, shape).flatMap(({ ends: [x1, y1, x2, y2], pass }) => {
+    const w = pass ? PASS_WIDTH : 0;
     const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 4));
-    return Array.from({ length: n + 1 }, (_, k) => ({ x: x1 + ((x2 - x1) * k) / n, y: y1 + ((y2 - y1) * k) / n, w: 0, h: 0 }));
+    return Array.from({ length: n + 1 }, (_, k) => ({ x: x1 + ((x2 - x1) * k) / n - w / 2, y: y1 + ((y2 - y1) * k) / n - w / 2, w, h: w }));
   });
 }
 
@@ -81,6 +85,15 @@ export function placeBoxes(project, shape) {
   return placed;
 }
 
+// What lies under a box, most common first.
+function under({ w, h, cells }, box) {
+  const found = new Map();
+  for (let y = Math.max(0, Math.floor(box.y / CELL)); y <= Math.min(h - 1, Math.floor((box.y + box.h) / CELL)); y++) {
+    for (let x = Math.max(0, Math.floor(box.x / CELL)); x <= Math.min(w - 1, Math.floor((box.x + box.w) / CELL)); x++) found.set(cells[y * w + x], (found.get(cells[y * w + x]) ?? 0) + 1);
+  }
+  return [...found].sort((a, b) => b[1] - a[1]).map(([value]) => value);
+}
+
 export function onTerritory({ w, h, cells }, box) {
   for (let y = Math.max(0, Math.floor(box.y / CELL)); y <= Math.min(h - 1, Math.floor((box.y + box.h) / CELL)); y++) {
     for (let x = Math.max(0, Math.floor(box.x / CELL)); x <= Math.min(w - 1, Math.floor((box.x + box.w) / CELL)); x++) {
@@ -90,13 +103,22 @@ export function onTerritory({ w, h, cells }, box) {
   return false;
 }
 
-// War.app draws territories over everything but the bonus boxes, so lettering only shows on sea and unused land.
+// War.app draws territories over everything but the bonus boxes, so lettering only shows on sea, unused land and wasteland.
 export function placeWords(project, shape, boxes, letter) {
   const [width, height] = project.size;
   const words = [], missing = [];
   const taken = [...boxes.values(), ...linePoints(project, shape)];
   const free = (at, gap = 2) => at.x >= 2 && at.y >= 2 && at.x + at.w <= width - 2 && at.y + at.h <= height - 2
     && !taken.some((t) => overlaps(t, at, gap)) && !onTerritory(project.grid, at);
+  // Names take the ink that shows on what's under them, so none may be half on wasteland.
+  const oneGround = (at) => {
+    const values = under(project.grid, at);
+    return values.length < 2 || !values.includes(WASTE);
+  };
+  const inkFor = (at) => {
+    const [value] = under(project.grid, at).filter((v) => !isTerritory(v));
+    return inkOn({ [LAND]: project.land, [WASTE]: project.waste }[value] ?? project.sea);
+  };
   const add = (key, text, size, fixed, find) => {
     const shapeOf = letter(text, size);
     if (!shapeOf) return;
@@ -104,13 +126,13 @@ export function placeWords(project, shape, boxes, letter) {
     const at = fixed ? { x: fixed[0], y: fixed[1], w, h } : find(w, h);
     if (!at) return missing.push(key);
     taken.push(at);
-    words.push({ key, text, ...at, rings, hidden: onTerritory(project.grid, at) });
+    words.push({ key, text, ...at, rings, ink: inkFor(at), hidden: onTerritory(project.grid, at) });
   };
   if (project.showTitle && project.name.trim()) {
     add("title", project.name.trim(), TITLE_SIZE, project.titleAt, (w, h) => {
       for (let y = 14; y + h < height; y += 10) for (const x of [16, (width - w) / 2, width - w - 16]) {
         const at = { x: Math.round(x), y, w, h };
-        if (free(at, 6)) return at;
+        if (free(at, 6) && oneGround(at)) return at;
       }
       return null;
     });
@@ -119,7 +141,18 @@ export function placeWords(project, shape, boxes, letter) {
     const box = boxes.get(b.id);
     if (!box || !b.name.trim()) continue;
     add(b.id, b.name.trim(), NAME_SIZE, b.nameAt, (w, h) => {
-      const p = spiral(box.x + BOX / 2, box.y + BOX / 2, 6, 200, (cx, cy) => free({ x: cx - w / 2, y: cy - h / 2, w, h }));
+      const x = box.x + BOX / 2, y = box.y + BOX / 2;
+      const names = words.filter((word) => word.key !== "title");
+      let anywhere = null, apart = null;
+      const nearOwn = spiral(x, y, 6, 200, (cx, cy) => {
+        const at = { x: cx - w / 2, y: cy - h / 2, w, h };
+        if (!free(at) || !oneGround(at)) return false;
+        anywhere ??= [cx, cy];
+        if (names.some((n) => overlaps(n, at, NAME_SIZE))) return false;
+        apart ??= [cx, cy];
+        return [...boxes.values()].every((o) => o === box || distance(at, o) > distance(at, box));
+      });
+      const p = nearOwn ?? apart ?? anywhere;
       return p && { x: p[0] - w / 2, y: p[1] - h / 2, w, h };
     });
   }
@@ -142,10 +175,10 @@ export function toSvg(project, shape, boxes, words) {
   for (const [value, color] of [[LAND, project.land], [WASTE, project.waste]]) {
     if (shape.outlines.has(value)) out.push(`<path d="${pathOf(shape.outlines.get(value))}" fill="${color}" fill-rule="evenodd"/>`);
   }
-  for (const { ends: [x1, y1, x2, y2] } of connectionLines(project, shape)) {
-    out.push(`<path d="M${x1} ${y1}L${x2} ${y2}" fill="none" stroke="${LINE}" stroke-width="2" stroke-linejoin="round"/>`);
+  for (const { ends: [x1, y1, x2, y2], pass } of connectionLines(project, shape)) {
+    out.push(`<path d="M${x1} ${y1}L${x2} ${y2}" fill="none" stroke="${LINE}" stroke-width="${pass ? PASS_WIDTH : 2}" stroke-linejoin="round"/>`);
   }
-  for (const w of words) out.push(`<path d="${pathOf(shift(w.rings, w.x, w.y))}" fill="${inkOn(project.sea)}" fill-rule="evenodd"/>`);
+  for (const w of words) out.push(`<path d="${pathOf(shift(w.rings, w.x, w.y))}" fill="${w.ink}" fill-rule="evenodd"/>`);
   for (const id of shape.ids) {
     out.push(`<path id="Territory_${id}" d="${pathOf(shape.outlines.get(id))}" fill="#d9d9d6" fill-rule="evenodd" stroke="#000000" stroke-width="1" stroke-linejoin="round"/>`);
   }

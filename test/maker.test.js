@@ -476,6 +476,36 @@ test("land cut off by a closed wasteland can still be reached", () => {
   assert.ok(!map.found.some((x) => x.code === "cut-off"));
 });
 
+test("bonus names keep apart and stay readable on wasteland, and a pass is drawn thicker", () => {
+  const codes = "AFG PAK IND NPL BTN BGD LKA CHN MNG PRK KOR JPN TWN MMR THA LAO KHM VNM".split(" ");
+  const { p, shape } = real({ codes, mode: "fitted", territories: 78, join: true, wastes: [wall("Himalayas", true)] });
+  const { boxes, words: { words }, svg } = outputs(p);
+  const under = ({ x, y, w, h }) => {
+    const found = new Set();
+    for (let v = Math.floor(y / CELL); v <= Math.floor((y + h) / CELL); v++) for (let u = Math.floor(x / CELL); u <= Math.floor((x + w) / CELL); u++) found.add(p.grid.cells[v * p.grid.w + u]);
+    return found;
+  };
+  for (const word of words) {
+    const ground = under(word);
+    assert.ok(!ground.has(WASTE) || ground.size === 1, word.text);
+    assert.equal(word.ink, ground.has(WASTE) ? "#f3f4f6" : "#1f2937");
+  }
+  const names = words.filter((w) => w.key !== "title");
+  names.forEach((a, k) => names.slice(k + 1).forEach((b) => assert.ok(a.x + a.w + 13 <= b.x || b.x + b.w + 13 <= a.x || a.y + a.h + 13 <= b.y || b.y + b.h + 13 <= a.y, `${a.text} and ${b.text}`)));
+  assert.equal(connectionLines(p, shape).filter((l) => l.pass).length, 1);
+  assert.equal(svg.match(/stroke-width="5"/g).length, 1);
+  assert.equal(boxes.size, p.bonuses.length);
+});
+
+test("a name dragged onto wasteland gets light lettering", () => {
+  const p = finished();
+  paint(p.grid, [[420, 350]], 40, WASTE);
+  p.bonuses[0].nameAt = [810, 690];
+  const { words: { words } } = outputs(p);
+  assert.equal(words.find((w) => w.key === p.bonuses[0].id).ink, "#f3f4f6");
+  assert.equal(words.find((w) => w.key === "title").ink, "#1f2937");
+});
+
 test("wasteland survives saving and is drawn in its own colour, never as a territory", () => {
   const { p, shape } = real({ codes: ["FRA", "ESP", "PRT"], mode: "fitted", territories: 60, wastes: [wall("Pyrenees", true)] });
   const again = parse(JSON.parse(JSON.stringify(serialize(p))));

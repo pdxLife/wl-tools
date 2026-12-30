@@ -254,7 +254,9 @@ details to a new drawing by number.
 - **The drawing** is an SVG of paths and rectangles only, since war.app shows no text, images or
   gradients: `Territory_<number>` for territories and `BonusLink_<name>` for bonus boxes, with the
   name cut to unaccented letters and digits. Lettering is traced into shapes. war.app draws
-  territories over everything but the boxes, so names go on the sea or unused land.
+  territories over everything but the boxes, so names go on the sea, unused land or wasteland, in dark or
+  light lettering to suit. They keep apart and, where there's room, nearest their own bonus box. A pass over
+  wasteland is drawn thicker than a line over water, since it's short.
 - **The details file** holds what the drawing can't: `{ "format": "wl-tools-map", "version": 1, "name",
   "commands" }`, where `commands` are those of war.app's
   [Set map details API](https://war.app/wiki/Set_map_details_API): `setTerritoryName`,
