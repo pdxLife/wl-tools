@@ -179,7 +179,7 @@ function drawAll() {
   }
 
   $("links").textContent = "";
-  for (const { ends: [x1, y1, x2, y2] } of connectionLines(P, shape)) el("line", { x1, y1, x2, y2, class: "link" }, $("links"));
+  for (const { ends: [x1, y1, x2, y2], pass } of connectionLines(P, shape)) el("line", { x1, y1, x2, y2, class: pass ? "link pass" : "link" }, $("links"));
 
   $("labels").textContent = "";
   for (const [id, c] of shape.spots) {
@@ -202,7 +202,7 @@ function drawAll() {
   for (const word of words.words) {
     const g = el("g", { class: "word", "data-key": word.key, transform: `translate(${word.x} ${word.y})` }, $("words"));
     el("rect", { width: word.w, height: word.h }, g);
-    el("path", { d: pathOf(shift(word.rings, 0, 0)), fill: inkOn(P.sea), "fill-rule": "evenodd" }, g);
+    el("path", { d: pathOf(shift(word.rings, 0, 0)), fill: word.ink, "fill-rule": "evenodd" }, g);
   }
 }
 
@@ -347,7 +347,7 @@ function renderBonuses() {
   $("bonusCount").textContent = !shape.ids.length ? "" : left ? `${left} ${left === 1 ? "territory" : "territories"} left` : "Every territory has one";
   $("suggest").disabled = !left;
   const lost = words.missing.length;
-  $("wordNote").textContent = `War.app draws territories over lettering, so names go on the sea or unused land.${lost ? ` No room nearby for ${lost} ${lost === 1 ? "name" : "names"}.` : ""}`;
+  $("wordNote").textContent = `War.app draws territories over lettering, so names go on the sea, unused land or wasteland.${lost ? ` No room nearby for ${lost} ${lost === 1 ? "name" : "names"}.` : ""}`;
 }
 
 function renderChecks() {
