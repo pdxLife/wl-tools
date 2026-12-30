@@ -102,10 +102,18 @@ function filter() {
   for (const li of $("countryList").children) li.hidden = !li.dataset.name.includes(words);
 }
 
+let reading = null;
+export function loadBorders() {
+  reading ??= import("./borders.js").then((data) => (borders = readBorders(data))).catch((err) => {
+    reading = null;
+    throw err;
+  });
+  return reading;
+}
+
 let loading = null;
 export function loadPicker() {
-  loading ??= import("./borders.js").then((data) => {
-    borders = readBorders(data);
+  loading ??= loadBorders().then(() => {
     drawWorld();
     $("countryList").replaceChildren(...borders.countries.map((c) => {
       const li = document.createElement("li"), label = document.createElement("label"), box = Object.assign(document.createElement("input"), { type: "checkbox", value: c.code });

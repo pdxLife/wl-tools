@@ -1,10 +1,10 @@
 import { bonusColor, suggestGroups, suggestValue } from "./bonuses.js";
 import { check } from "./checks.js";
 import { BOX, connectionLines, inkOn, measure, nameOf, nextTo, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
-import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, replaceAll } from "./grid.js";
+import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, random, replaceAll } from "./grid.js";
 import { generate, mostTerritories } from "./generate.js";
 import { letter } from "./lettering.js";
-import { chosenBorders, loadPicker, setupPicker, showMode } from "./picker.js";
+import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
 import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
 import { fromBorders, listed } from "./world.js";
@@ -262,6 +262,8 @@ function renderPanels() {
   for (const card of document.querySelectorAll("[data-panel]")) card.hidden = !card.dataset.panel.split(" ").includes(step);
   $("selectedCard").hidden = step !== "territories" || !selected;
   if (selected) $("selectedTitle").textContent = nameOf(P, selected);
+  $("fitCard").hidden = step !== "territories" || !P.fit;
+  if (P.fit) renderFit();
   $("undo").disabled = !undos.length;
   $("redo").disabled = !redos.length;
   for (const [id, value] of [["mapName", P.name], ["seaColor", P.sea], ["landColor", P.land], ["wasteColor", P.waste]]) if (document.activeElement !== $(id)) $(id).value = value;
@@ -271,6 +273,13 @@ function renderPanels() {
   if (step === "connections") renderLinks();
   if (step === "bonuses") renderBonuses();
   if (step === "export") renderExport();
+}
+
+function renderFit() {
+  $("fitCount").value = $("fitCountOut").textContent = P.fit.territories;
+  $("fitEven").value = P.fit.evenness;
+  const n = shape.ids.length;
+  $("fitResult").textContent = n === P.fit.territories ? "" : `The map has ${n} now.`;
 }
 
 function renderNames() {
@@ -648,7 +657,31 @@ function fillWith(made) {
   }
 }
 
-const generateInto = (options) => fillWith(generate({ width: P.size[0], height: P.size[1], ...options }));
+const generateInto = (options) => {
+  fillWith(generate({ width: P.size[0], height: P.size[1], ...options }));
+  P.fit = null;
+};
+const fromRecipe = (borders, { seed, ...options }) => fromBorders(borders, { mode: "fitted", ...options }, random(seed));
+
+async function refit() {
+  const project = P, turn = (refit.turn = (refit.turn ?? 0) + 1);
+  const fit = { ...P.fit, territories: Number($("fitCount").value), evenness: Number($("fitEven").value) };
+  try {
+    const borders = await loadBorders();
+    if (P !== project || turn !== refit.turn) return;
+    const made = fromRecipe(borders, fit);
+    if (made.width !== P.size[0] || made.height !== P.size[1]) throw new Error();
+    change(() => {
+      fillWith(made);
+      P.fit = fit;
+    }, { cells: true });
+    sayNoPass(made);
+  } catch {
+    if (P !== project) return;
+    toast("The map couldn't be made again. Start a new map from Real borders instead.");
+    renderPanels();
+  }
+}
 const generatorOptions = (kind, count, continents) => ({ kind: $(kind).value, territories: Number($(count).value), continents: Number($(continents).value) });
 
 function setupPanels() {
@@ -674,6 +707,8 @@ function setupPanels() {
     change(() => generateInto(generatorOptions("kind", "count", "continents")), { cells: true });
   };
   $("kind").onchange = showGenerator;
+  $("fitCount").oninput = () => ($("fitCountOut").textContent = $("fitCount").value);
+  $("fitCount").onchange = $("fitEven").onchange = refit;
 
   $("allLand").onclick = () => change(() => replaceAll(P.grid, SEA, LAND), { cells: true });
   $("seaColor").onchange = (e) => change(() => (P.sea = e.target.value));
@@ -957,21 +992,28 @@ function showStartFields() {
 }
 
 async function startFromBorders(size) {
-  let made;
+  let made, fit = null;
   try {
-    const [borders, options] = chosenBorders();
-    made = fromBorders(borders, { ...options, size });
+    const [borders, { mode, ...options }] = chosenBorders();
+    const recipe = { ...options, evenness: 50, size, seed: crypto.getRandomValues(new Uint32Array(1))[0] };
+    if (mode === "fitted") fit = recipe;
+    made = fromRecipe(borders, { ...recipe, mode });
   } catch (err) {
     return toast(err.message);
   }
   await open(newProject({ name: $("newName").value.trim(), width: made.width, height: made.height }));
   fillWith(made);
+  P.fit = fit;
   shape = null;
   updateValues();
   refresh();
   save();
   $("newName").value = "";
   window.scrollTo({ top: 0 });
+  sayNoPass(made);
+}
+
+function sayNoPass(made) {
   if (made.noPass.length) toast(`No pass over ${listed(made.noPass)}: no two territories face each other there without already touching. More territories can help.`);
 }
 
