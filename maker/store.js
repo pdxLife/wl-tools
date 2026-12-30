@@ -7,7 +7,7 @@ export function newProject({ name = "", width = 1200, height = 900 } = {}) {
   return {
     id: crypto.randomUUID(), name, size: [width, height], grid: createGrid(width, height), nextId: 1,
     names: {}, bonuses: [], links: [], sea: "#a9c7e0", land: "#8d9486", waste: "#6f5b45",
-    showTitle: true, titleAt: null, showNames: true, exported: false,
+    showTitle: true, titleAt: null, showNames: true, exported: false, fit: null,
   };
 }
 
@@ -61,7 +61,19 @@ export function parse(data) {
     name: text(data.name, "the map name is wrong"), size: [width, height], grid,
     nextId: Number.isInteger(data.nextId) ? Math.max(top + 1, data.nextId) : top + 1,
     names, bonuses, links, sea: color(data.sea), land: color(data.land), waste: color(data.waste ?? "#6f5b45"),
-    showTitle: data.showTitle !== false, titleAt: spot(data.titleAt), showNames: data.showNames !== false, exported: data.exported !== false,
+    showTitle: data.showTitle !== false, titleAt: spot(data.titleAt), showNames: data.showNames !== false, exported: data.exported !== false, fit: recipe(data.fit),
+  };
+}
+
+// What a map was made from, so it can be made again. Without it a project still opens, just without the sliders.
+function recipe(v) {
+  const within = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+  if (!v || !Array.isArray(v.codes) || !v.codes.length || v.codes.length > 400 || !v.codes.every((c) => /^[A-Z0-9-]{2,8}$/.test(c))) return null;
+  if (!Array.isArray(v.wastes) || v.wastes.length > 400 || !v.wastes.every((w) => within(w?.index, 0, 9999))) return null;
+  if (!within(v.territories, 20, 300) || !within(v.evenness, 0, 100) || !within(v.size, 4e4, 8.75e6) || !within(v.seed, 0, 2 ** 32 - 1)) return null;
+  return {
+    codes: [...v.codes], territories: v.territories, evenness: v.evenness, context: v.context === true, join: v.join === true,
+    wastes: v.wastes.map(({ index, pass }) => ({ index, pass: pass === true })), size: v.size, seed: v.seed,
   };
 }
 

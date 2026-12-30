@@ -158,6 +158,15 @@
         <p class="small">Replaces everything drawn so far, with its names, connections and bonuses. Each one is different. Undo brings the last one back.</p>
       </section>
 
+      <section class="card" data-panel="territories" id="fitCard">
+        <h2>Fit the regions</h2>
+        <label class="range"><span class="between">Territories <output id="fitCountOut"></output></span> <input type="range" id="fitCount" min="20" max="300"></label>
+        <label class="range"><span class="between">Joining and splitting</span> <input type="range" id="fitEven" min="0" max="100" step="10" aria-describedby="fitEnds">
+          <span class="between small" id="fitEnds"><span>Real regions</span><span>Even sizes</span></span></label>
+        <p class="small" id="fitResult" role="status"></p>
+        <p class="small">Moving a slider makes the map again. It replaces everything you've drawn, renamed, connected or grouped. Undo brings it back.</p>
+      </section>
+
       <section class="card" data-panel="land territories">
         <h2>Picture to trace</h2>
         <div id="pictureOn" hidden>

@@ -233,7 +233,9 @@ details to a new drawing by number.
 - **Real borders** (`maker/picker.js`, `maker/world.js`) starts from countries chosen on a world map. They
   become whole countries, their regions as they are, or regions fitted to a number: the smallest join
   others from their country and any over twice the average size are split, unless there are more countries
-  than territories. Both projections used keep areas true. Bonuses
+  than territories. **Fit the regions**, in the Territories step, makes the map again with another number of
+  territories, or with regions joined and split less or more (`limitsFor` in `maker/world.js`). The project
+  keeps what the map was made from, including the seed, so nothing else about it changes. Both projections used keep areas true. Bonuses
   follow countries, and are named after them, their parts or their largest region. One of fewer than 3
   territories joins a neighbouring bonus, unless that would make more than 9. A country too small
   for its army number is drawn larger, or left out if there's no room; fitted maps also leave out tiny

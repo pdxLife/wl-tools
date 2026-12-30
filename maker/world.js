@@ -127,7 +127,7 @@ function whereabouts({ w, cells }) {
 }
 
 // Joins the smallest regions within a country until the number fits, with enough left over to split the largest.
-function joinRegions(grid, land, territories) {
+function joinRegions(grid, land, territories, { large, small: least }) {
   const { cells } = grid;
   const spots = whereabouts(grid);
   const total = [...spots.values()].reduce((s, p) => s + p.n, 0), typical = total / territories;
@@ -135,11 +135,11 @@ function joinRegions(grid, land, territories) {
   const to = new Map([...spots.keys()].map((id) => [id, id]));
   const members = new Map([...spots.keys()].map((id) => [id, [id]]));
   const locked = new Set(), walled = besideWaste(grid);
-  const wanted = () => [...spots.values()].reduce((s, p) => s + Math.ceil(p.n / (typical * 2)), 0);
+  const wanted = () => [...spots.values()].reduce((s, p) => s + Math.max(1, Math.ceil(p.n / (typical * large))), 0);
   for (;;) {
     let small = null;
     for (const [id, s] of spots) if (!locked.has(id) && (small === null || s.n < spots.get(small).n)) small = id;
-    if (small === null || (wanted() <= territories && spots.get(small).n > typical * 0.25)) break;
+    if (small === null || (wanted() <= territories && spots.get(small).n > typical * least)) break;
     const { country, group } = land.get(small), a = spots.get(small);
     const mates = [...spots.keys()].filter((id) => id !== small && land.get(id).country === country);
     const far = (id) => Math.hypot(spots.get(id).x - a.x, spots.get(id).y - a.y);
@@ -188,7 +188,7 @@ function splitLargest(grid, land, territories, rand) {
 }
 
 // Joins countries that are one small territory to each other, or else to the neighbour with the longest shared border.
-function joinCountries(grid, land, typical, most) {
+function joinCountries(grid, land, typical, most, large) {
   const { w, cells } = grid;
   const { area } = census(grid), spots = centres(grid);
   const homes = new Map(), totals = new Map();
@@ -208,7 +208,7 @@ function joinCountries(grid, land, typical, most) {
   }
   const single = new Set([...homes.values()].filter((ids) => ids.length === 1).map(([id]) => id));
   const to = new Map();
-  const wanted = () => [...area.values()].reduce((s, n) => s + Math.ceil(n / (typical * 2)), 0);
+  const wanted = () => [...area.values()].reduce((s, n) => s + Math.max(1, Math.ceil(n / (typical * large))), 0);
   for (;;) {
     const crowded = area.size > most, uneven = wanted() > most;
     const tiny = [...single].filter((id) => crowded || (uneven && area.get(id) < typical) || area.get(id) < limit || spots.get(id).room * CELL < ROOM + 0.5).sort((a, b) => area.get(a) - area.get(b));
@@ -380,8 +380,15 @@ function farBits(outlines) {
 
 export const countRegions = (chosen) => chosen.reduce((s, c) => s + c.regions.length, 0);
 
-export function fromBorders(borders, { codes, mode, territories = 100, context = true, join = false, wastes = [], size = 1.4e6 }, rand = Math.random) {
-  const wanted = new Set(codes);
+// How many times the average a territory may grow before it's split, and how small before it's joined. Evenness runs from
+// 0, which keeps as many real regions as the number allows, to 100.
+export function limitsFor(evenness) {
+  const t = evenness / 100;
+  return { large: t < 0.5 ? 1 / t : 2.5 - t, small: t / 2 };
+}
+
+export function fromBorders(borders, { codes, mode, territories = 100, evenness = 50, context = true, join = false, wastes = [], size = 1.4e6 }, rand = Math.random) {
+  const wanted = new Set(codes), limits = limitsFor(evenness);
   const chosen = borders.countries.filter((c) => wanted.has(c.code));
   const project = projection(chosen);
   const flat = chosen.map((c) => c.regions.map((r) => r.rings.map(project)));
@@ -420,11 +427,11 @@ export function fromBorders(borders, { codes, mode, territories = 100, context =
   }
 
   tidy(grid, mode === "regions" ? 12 : Math.max(12, typical * 0.06), Math.min(400, typical * 0.4), lakes);
-  if (mode === "fitted") joinRegions(grid, land, territories);
+  if (mode === "fitted") joinRegions(grid, land, territories, limits);
   if (mode !== "regions") {
     for (let round = 0; round < 5; round++) {
       if (mode === "fitted") splitLargest(grid, land, territories, rand);
-      if (join && !round) joinCountries(grid, land, typical, mode === "fitted" ? territories : Infinity);
+      if (join && !round) joinCountries(grid, land, typical, mode === "fitted" ? territories : Infinity, limits.large);
       makeRoom(grid, land);
       if (mode !== "fitted" || census(grid).area.size >= territories) break;
     }

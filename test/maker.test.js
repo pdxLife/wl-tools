@@ -508,6 +508,31 @@ test("fitted maps have no territory far larger than the rest", () => {
   }
 });
 
+test("evenness trades real regions for similar sizes", () => {
+  const regions = new Set(borders.countries.flatMap((c) => c.regions.map((r) => r.name)));
+  const [real0, middle, even] = [0, 50, 100].map((evenness) => {
+    const { shape, made, found } = real({ codes: manyCountries, mode: "fitted", territories: 80, evenness });
+    assert.deepEqual(found.filter((x) => x.level === "rule"), []);
+    assert.ok(made.count >= 79 && made.count <= 80);
+    const sizes = shape.ids.map((id) => shape.area.get(id)).sort((a, b) => a - b);
+    return { largest: sizes.at(-1) / sizes[sizes.length >> 1], names: Object.values(made.names).filter((n) => regions.has(n)).length };
+  });
+  assert.ok(real0.largest > middle.largest && middle.largest > even.largest);
+  assert.ok(real0.names > middle.names && middle.names > even.names);
+  assert.deepEqual(real({ codes: manyCountries, mode: "fitted", territories: 80 }).made.cells, real({ codes: manyCountries, mode: "fitted", territories: 80, evenness: 50 }).made.cells);
+});
+
+test("a project keeps what it was made from, and opens without it when it's missing or damaged", () => {
+  const p = newProject({ name: "Fit" });
+  assert.equal(parse(JSON.parse(JSON.stringify(serialize(p)))).fit, null);
+  const fit = { codes: ["FRA", "RUS-1"], territories: 80, evenness: 50, context: true, join: false, wastes: [{ index: 3, pass: true }], size: 1.4e6, seed: 4294967295 };
+  const again = (change) => parse(JSON.parse(JSON.stringify(serialize({ ...p, fit: { ...fit, ...change } })))).fit;
+  assert.deepEqual(again({}), fit);
+  for (const change of [{ codes: [] }, { codes: ["<b>"] }, { territories: 5000 }, { evenness: -1 }, { wastes: [{ index: "x" }] }, { size: 1e12 }, { seed: 0.5 }]) assert.equal(again(change), null);
+  const { fit: _, ...older } = serialize(p);
+  assert.equal(parse(JSON.parse(JSON.stringify(older))).fit, null);
+});
+
 test("small countries share a bonus with a neighbour, and every bonus hangs together", () => {
   const { p, shape, made } = real({ codes: manyCountries, mode: "fitted", territories: 80, wastes: [wall("Himalayas", true)] });
   const next = nextTo(p, shape);
