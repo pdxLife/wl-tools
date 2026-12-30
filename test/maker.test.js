@@ -497,6 +497,47 @@ test("bonus names keep apart and stay readable on wasteland, and a pass is drawn
   assert.equal(boxes.size, p.bonuses.length);
 });
 
+const manyCountries = "AFG PAK IND NPL BTN BGD CHN MNG MMR THA LAO KHM VNM".split(" ");
+
+test("fitted maps have no territory far larger than the rest", () => {
+  for (const territories of [80, 150]) {
+    const { shape, made } = real({ codes: manyCountries, mode: "fitted", territories });
+    const sizes = [...shape.ids.map((id) => shape.area.get(id))].sort((a, b) => a - b);
+    assert.ok(sizes.at(-1) < sizes[sizes.length >> 1] * 3.5, `${sizes.at(-1)} against ${sizes[sizes.length >> 1]}`);
+    assert.ok(made.count >= territories - 1 && made.count <= territories);
+  }
+});
+
+test("small countries share a bonus with a neighbour, and every bonus hangs together", () => {
+  const { p, shape, made } = real({ codes: manyCountries, mode: "fitted", territories: 80, wastes: [wall("Himalayas", true)] });
+  const next = nextTo(p, shape);
+  for (const { name, ids } of made.bonuses) {
+    assert.ok(ids.length >= 3 && ids.length <= 9, `${name}: ${ids.length}`);
+    const reached = new Set([ids[0]]);
+    for (const a of reached) for (const b of next.get(a)) if (ids.includes(b)) reached.add(b);
+    assert.equal(reached.size, ids.length, name);
+  }
+  assert.equal(new Set(made.bonuses.flatMap((b) => b.ids)).size, made.count);
+});
+
+test("a bonus shared by countries is never named after only one of them", () => {
+  const codes = "FRA ESP PRT DEU ITA CHE AUT BEL NLD LUX GBR IRL".split(" ");
+  const { made } = real({ codes, mode: "fitted", territories: 80, wastes: [wall("Alps", true)] }, 1);
+  const irish = new Set(borders.countries.find((c) => c.code === "IRL").regions.map((r) => r.name));
+  const shared = made.bonuses.filter(({ ids }) => ids.some((id) => irish.has(made.names[id])) && !ids.every((id) => irish.has(made.names[id])));
+  assert.ok(shared.length);
+  for (const { name } of shared) assert.match(name, /Ireland|Isles|Europe/);
+});
+
+test("bonus names stay close to their own land", () => {
+  const { p, shape } = real({ codes: manyCountries, mode: "fitted", territories: 80, wastes: [wall("Himalayas", true)] });
+  const { words: { words } } = outputs(p);
+  for (const { key, text, x, y, w, h } of words.filter((word) => word.key !== "title")) {
+    const points = p.bonuses.find((b) => b.id === key).ids.flatMap((id) => shape.outlines.get(id).flat());
+    assert.ok(points.some(([u, v]) => Math.hypot(Math.max(0, x - u, u - x - w), Math.max(0, y - v, v - y - h)) <= 50), text);
+  }
+});
+
 test("a name dragged onto wasteland gets light lettering", () => {
   const p = finished();
   paint(p.grid, [[420, 350]], 40, WASTE);
