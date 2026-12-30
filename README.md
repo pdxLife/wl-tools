@@ -232,8 +232,10 @@ details to a new drawing by number.
   export the numbers go on, since war.app would give a new territory the old one's details.
 - **Real borders** (`maker/picker.js`, `maker/world.js`) starts from countries chosen on a world map. They
   become whole countries, their regions as they are, or regions fitted to a number: the smallest join
-  others from their country and the largest are split. Both projections used keep areas true. Bonuses
-  follow countries, and are named after them, their parts or their largest region. A country too small
+  others from their country and any over twice the average size are split, unless there are more countries
+  than territories. Both projections used keep areas true. Bonuses
+  follow countries, and are named after them, their parts or their largest region. One of fewer than 3
+  territories joins a neighbouring bonus, unless that would make more than 9. A country too small
   for its army number is drawn larger, or left out if there's no room; fitted maps also leave out tiny
   regions so far off that they'd shrink the rest. **Join small neighbouring countries** (off by default)
   instead joins countries that are too small, or under a quarter of the usual size, to each other, or
@@ -255,7 +257,8 @@ details to a new drawing by number.
   gradients: `Territory_<number>` for territories and `BonusLink_<name>` for bonus boxes, with the
   name cut to unaccented letters and digits. Lettering is traced into shapes. war.app draws
   territories over everything but the boxes, so names go on the sea, unused land or wasteland, in dark or
-  light lettering to suit. They keep apart and, where there's room, nearest their own bonus box. A pass over
+  light lettering to suit. They keep apart and go beside their own bonus's land where there's room. A name that would end up more
+  than 50 px from it is left out, and the Bonuses step says how many are missing. A pass over
   wasteland is drawn thicker than a line over water, since it's short.
 - **The details file** holds what the drawing can't: `{ "format": "wl-tools-map", "version": 1, "name",
   "commands" }`, where `commands` are those of war.app's

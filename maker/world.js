@@ -126,7 +126,7 @@ function whereabouts({ w, cells }) {
   return sums;
 }
 
-// Joins the smallest regions within a country until the number fits.
+// Joins the smallest regions within a country until the number fits, with enough left over to split the largest.
 function joinRegions(grid, land, territories) {
   const { cells } = grid;
   const spots = whereabouts(grid);
@@ -135,10 +135,11 @@ function joinRegions(grid, land, territories) {
   const to = new Map([...spots.keys()].map((id) => [id, id]));
   const members = new Map([...spots.keys()].map((id) => [id, [id]]));
   const locked = new Set(), walled = besideWaste(grid);
+  const wanted = () => [...spots.values()].reduce((s, p) => s + Math.ceil(p.n / (typical * 2)), 0);
   for (;;) {
     let small = null;
     for (const [id, s] of spots) if (!locked.has(id) && (small === null || s.n < spots.get(small).n)) small = id;
-    if (small === null || (spots.size <= territories && spots.get(small).n > typical * 0.25)) break;
+    if (small === null || (wanted() <= territories && spots.get(small).n > typical * 0.25)) break;
     const { country, group } = land.get(small), a = spots.get(small);
     const mates = [...spots.keys()].filter((id) => id !== small && land.get(id).country === country);
     const far = (id) => Math.hypot(spots.get(id).x - a.x, spots.get(id).y - a.y);
@@ -207,8 +208,10 @@ function joinCountries(grid, land, typical, most) {
   }
   const single = new Set([...homes.values()].filter((ids) => ids.length === 1).map(([id]) => id));
   const to = new Map();
+  const wanted = () => [...area.values()].reduce((s, n) => s + Math.ceil(n / (typical * 2)), 0);
   for (;;) {
-    const tiny = [...single].filter((id) => area.size > most || area.get(id) < limit || spots.get(id).room * CELL < ROOM + 0.5).sort((a, b) => area.get(a) - area.get(b));
+    const crowded = area.size > most, uneven = wanted() > most;
+    const tiny = [...single].filter((id) => crowded || (uneven && area.get(id) < typical) || area.get(id) < limit || spots.get(id).room * CELL < ROOM + 0.5).sort((a, b) => area.get(a) - area.get(b));
     const small = tiny.find((id) => borders.get(id).size);
     if (small === undefined) break;
     const home = tiny.find((id) => borders.get(small).has(id)) ?? [...borders.get(small)].sort((a, b) => b[1] - a[1])[0][0];
@@ -292,6 +295,17 @@ function dropTight(grid) {
 
 export const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]);
 
+function connected(ids, next) {
+  const left = new Set(ids), groups = [];
+  for (const id of ids) {
+    if (!left.delete(id)) continue;
+    const group = [id];
+    for (const a of group) for (const b of next.get(a)) if (left.delete(b)) group.push(b);
+    groups.push(group);
+  }
+  return groups;
+}
+
 function makeBonuses(shape, land, next, byCountry, rand) {
   const { ids, spots, area } = shape;
   const keyOf = (id) => (byCountry ? land.get(id).country.part : land.get(id).country);
@@ -309,7 +323,7 @@ function makeBonuses(shape, land, next, byCountry, rand) {
       groups.splice(groups.indexOf(pair[0]), 1);
     }
   };
-  let groups = [...homes.values()].flatMap((of) => {
+  let groups = [...homes.values()].flatMap((of) => connected(of, next)).flatMap((of) => {
     if (of.length < 9) return [of];
     const inside = new Set(of);
     const near = new Map(of.map((id) => [id, new Set([...next.get(id)].filter((n) => inside.has(n)))]));
@@ -317,19 +331,24 @@ function makeBonuses(shape, land, next, byCountry, rand) {
   });
   const single = groups.filter((g) => g.length < 3), rest = groups.filter((g) => g.length >= 3);
   groups = [...rest, ...joinSmall(single, 7)];
-  if (byCountry) groups = joinSmall(groups, 9);
+  groups = joinSmall(groups, 9);
 
   const used = new Set();
   return groups.map((of) => {
-    const homesHere = [...new Set(of.map(keyOf))], home = homesHere[0];
+    const count = (h) => of.filter((id) => keyOf(id) === h).length;
+    const homesHere = [...new Set(of.map(keyOf))].sort((a, b) => count(b) - count(a)), home = homesHere[0];
     const largest = [...of].sort((a, b) => area.get(b) - area.get(a));
     const name = (h) => (byCountry ? h : shortName(h));
-    const all = homes.get(home);
-    const reach = Math.sqrt(all.reduce((s, id) => s + area.get(id), 0)) * CELL * 0.14;
+    const partOf = (h) => {
+      const all = homes.get(h), here = of.filter((id) => keyOf(id) === h);
+      const reach = Math.sqrt(all.reduce((s, id) => s + area.get(id), 0)) * CELL * 0.14;
+      return all.length === here.length ? name(h) : `${wayFrom(middle(all), middle(here), reach)} ${name(h)}`;
+    };
     const teams = new Set(of.map((id) => land.get(id).group)), parts = new Set(of.map((id) => land.get(id).country.part));
+    const each = homesHere.map(partOf), together = listed(each.length > 3 ? [...each.slice(0, 2), `${each.length - 2} more`] : each), region = parts.size === 1 && !byCountry && [...parts][0];
     const wanted = homesHere.length > 1
-      ? [homesHere.length < 4 && !byCountry && listed(homesHere.map(name)), parts.size === 1 && !byCountry && [...parts][0]]
-      : [all.length === of.length && name(home), !byCountry && teams.size === 1 && plain([...teams][0]), all.length !== of.length && `${wayFrom(middle(all), middle(of), reach)} ${name(home)}`];
+      ? [!byCountry && together.length <= 36 && together, region, !byCountry && together]
+      : [homes.get(home).length === of.length && name(home), !byCountry && teams.size === 1 && plain([...teams][0]), partOf(home)];
     const title = [...wanted, ...largest.map((id) => land.get(id).whole ?? land.get(id).name), `${name(home)} ${used.size + 1}`].find((t) => t && linkName(t) && !used.has(linkName(t)));
     used.add(linkName(title));
     return { name: title, ids: of };

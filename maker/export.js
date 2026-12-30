@@ -5,7 +5,7 @@ import { pathOf, trace } from "./trace.js";
 
 export const BOX = 16;
 export const LINE = "#e0b800", PASS_WIDTH = 5;
-const TITLE_SIZE = 34, NAME_SIZE = 13;
+const TITLE_SIZE = 34, NAME_SIZE = 13, NAME_REACH = 50;
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const xml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -143,16 +143,21 @@ export function placeWords(project, shape, boxes, letter) {
     add(b.id, b.name.trim(), NAME_SIZE, b.nameAt, (w, h) => {
       const x = box.x + BOX / 2, y = box.y + BOX / 2;
       const names = words.filter((word) => word.key !== "title");
-      let anywhere = null, apart = null;
+      const coast = b.ids.flatMap((id) => (shape.outlines.get(id) ?? []).flat());
+      const away = (at) => coast.reduce((m, [px, py]) => Math.min(m, distance(at, { x: px, y: py, w: 0, h: 0 })), Infinity);
+      let anywhere = null, apart = null, beside = null;
       const nearOwn = spiral(x, y, 6, 200, (cx, cy) => {
         const at = { x: cx - w / 2, y: cy - h / 2, w, h };
         if (!free(at) || !oneGround(at)) return false;
+        const gap = away(at);
+        if (gap > NAME_REACH) return false;
         anywhere ??= [cx, cy];
         if (names.some((n) => overlaps(n, at, NAME_SIZE))) return false;
         apart ??= [cx, cy];
-        return [...boxes.values()].every((o) => o === box || distance(at, o) > distance(at, box));
+        if (gap < NAME_SIZE) beside ??= [cx, cy];
+        return gap < NAME_SIZE && [...boxes.values()].every((o) => o === box || distance(at, o) > distance(at, box));
       });
-      const p = nearOwn ?? apart ?? anywhere;
+      const p = nearOwn ?? beside ?? apart ?? anywhere;
       return p && { x: p[0] - w / 2, y: p[1] - h / 2, w, h };
     });
   }
