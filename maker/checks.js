@@ -1,7 +1,7 @@
 import { BOX, connectionLines, linkName, nextTo, onTerritory } from "./export.js";
 import { CELL, isTerritory, lineCells, patches } from "./grid.js";
 
-// 98% of the territories on the 81 published maps in map/maps/ have at least this much room around their centre.
+// 98% of the territories on the 81 published maps in planner/maps/ have at least this much room around their centre.
 export const ROOM = 7;
 export const MAX_BYTES = 3_000_000;
 

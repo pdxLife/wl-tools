@@ -1,4 +1,4 @@
-import { nearest } from "../map/links.js";
+import { nearest } from "../planner/links.js";
 import { neighbours } from "./bonuses.js";
 import { hops } from "./generate.js";
 import { CELL, WASTE, createGrid, eachNear, isTerritory, lineCells, noise, patches } from "./grid.js";

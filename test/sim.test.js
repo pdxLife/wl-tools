@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { attackCost, baseIncome, bonusIncome, bonusesNear, compare, deducedStarts, foldBonuses, payouts, playerRole, readArmies, readPlayers, readTakes, readTurns, simulate, writeTurns, templateArmies, templateRules, territoryIncome, writeTakes } from "../map/sim.js";
+import { attackCost, baseIncome, bonusIncome, bonusesNear, compare, deducedStarts, foldBonuses, payouts, playerRole, readArmies, readPlayers, readTakes, readTurns, simulate, writeTurns, templateArmies, templateRules, territoryIncome, writeTakes } from "../planner/sim.js";
 
 // 1-2-3-4-5 in a row; bonus A (+2) is 1, 2, 3 and bonus B (+3) is 4, 5.
 const MAP = {

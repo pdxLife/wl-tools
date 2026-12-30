@@ -84,14 +84,16 @@ npm run strategy
 Cards are matched to the picks list by template ID, MTL ladder cards by name, and the
 `SAME_AS` list in `scripts/fetch-strategy.js` covers cards whose names differ.
 
-## Planner (`map/`)
+## Planner (`planner/`)
 
 Draws a war.app map with its bonuses and lets you number your picks, mark wastelands, and pin notes
 and arrows to territories, with undo and redo. Open in Pick combinations sends the pick list to the
 picks page as its `p`. The Template box opens the map of an AWP, MTL or Clan League template with
-its game and starts, from the same list as the picks page. Everything is kept after `#`:
+its game and starts, from the same list as the picks page. The page used to be at `map/`, which now
+only forwards here with everything after the address, for old links and older userscripts.
+Everything is kept after `#`:
 
-- `m`: the war.app map ID, as in `war.app/Map/<ID>` and on wl-stats; it picks the file in `map/maps/`.
+- `m`: the war.app map ID, as in `war.app/Map/<ID>` and on wl-stats; it picks the file in `planner/maps/`.
 - `gid`: the war.app game ID; `pl`: the page's own key for a plan with no game. Either names the
   saved plan.
 - `g`, `s`: the game and starts, as on the picks page; they cap the pick list.
@@ -196,17 +198,17 @@ draw an arrow, take a territory, assume a start or name the plan. Opening a game
 facts (`g`, `s`, `pk`, `w`, `na`, `wa`, `up`, `st`, `sn`, `sc`, `sm`, `sa`, `ax`) and the saved plan's
 notes, arrows, colours, both plans' takes, assumed starts and expansion settings, and its picks unless it has none. Recent plans reopens or deletes them, and a delete can be undone for 5 seconds.
 
-Each map is a module in `map/maps/`, made from war.app's own data: the map details its map preview
+Each map is a module in `planner/maps/`, made from war.app's own data: the map details its map preview
 loads (territories, centres, neighbours, bonuses, distribution modes) and the map maker's drawing.
 No game or sign-in is needed. Fetch them, then convert:
 
 ```bash
-node map/dev/fetch.js <folder> <map ID>...
-node map/dev/convert.js <folder>/<map ID>.map <folder>/<map ID>.hex > map/maps/<map ID>.js
-node map/dev/index.js > map/maps/index.js
+node planner/dev/fetch.js <folder> <map ID>...
+node planner/dev/convert.js <folder>/<map ID>.map <folder>/<map ID>.hex > planner/maps/<map ID>.js
+node planner/dev/index.js > planner/maps/index.js
 ```
 
-`map/maps/index.js` lists the maps the page has, so the Template box can tell which templates it
+`planner/maps/index.js` lists the maps the page has, so the Template box can tell which templates it
 can open.
 
 ## Map maker (`maker/`)
@@ -247,7 +249,7 @@ details to a new drawing by number.
   the table in war.app's [wiki](https://war.app/wiki/Map_Making_Details).
 - **Check** lists what breaks war.app's [map requirements](https://war.app/wiki/Map_requirements) and,
   apart from that, design advice. Neither stops an export. A territory is too small when a circle of
-  7 px radius doesn't fit in it, which holds for 2% of the territories on the maps in `map/maps/`.
+  7 px radius doesn't fit in it, which holds for 2% of the territories on the maps in `planner/maps/`.
 - **The drawing** is an SVG of paths and rectangles only, since war.app shows no text, images or
   gradients: `Territory_<number>` for territories and `BonusLink_<name>` for bonus boxes, with the
   name cut to unaccented letters and digits. Lettering is traced into shapes. war.app draws
