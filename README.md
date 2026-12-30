@@ -213,8 +213,8 @@ can open.
 
 ## Map maker (`maker/`)
 
-Makes a war.app map in the browser, for people who have never made one: generate one, start from real countries,
-draw the land or trace a picture, divide it into territories, connect them over water, group them into bonuses, check the
+Makes a war.app map in the browser, for people who have never made one: generate one, start from real countries
+or a fantasy world, draw the land or trace a picture, divide it into territories, connect them over water, group them into bonuses, check the
 result against war.app's rules, and export it.
 
 The map is a grid of 2 × 2 pixel cells (`maker/grid.js`), each holding a territory number, sea (0) or
@@ -243,6 +243,13 @@ details to a new drawing by number.
   instead joins countries that are too small, or under a quarter of the usual size, to each other, or
   else to the one with the longest shared border, and names the territory after them. In fitted maps it goes on until the number
   fits.
+- **A fantasy world from Azgaar** (`maker/azgaar.js`) opens the file that
+  [Azgaar's Fantasy Map Generator](https://azgaar.github.io/Fantasy-Map-Generator/) saves under Export, "Export to
+  JSON", **Full** (tried with version 1.164.0). Its other files and its `.map` files don't work. The page can't fetch a world itself, since it makes no
+  connections. The world is drawn on the grid once, with provinces as regions, then goes through the same steps as real
+  borders, sliders included. Land of no country becomes unused land. High mountains can become wasteland: peaks (height 70 or more, of 100) a few
+  steps apart are one range, and small ranges are left out. The project keeps the drawn world, not the file. Azgaar's
+  [policy](https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Policy) allows any use of the maps made there.
 - **Wastelands** (`maker/wastes.js`) are mountains and deserts nobody can cross, off until the map's creator
   ticks them. A whole range would swallow the countries in it, so each becomes a wall along the middle of
   its area. **One pass** adds a single connection over it, **Closed** none; a part of the map that would be

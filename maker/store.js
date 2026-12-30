@@ -1,4 +1,5 @@
-import { createGrid, decode, encode, isTerritory } from "./grid.js";
+import { LAND, SEA, createGrid, decode, encode, isTerritory } from "./grid.js";
+import { LAKE } from "./world.js";
 
 const FORMAT = "wl-tools-map-project";
 export const LIMITS = { width: [200, 3500], height: [200, 2500] };
@@ -7,7 +8,7 @@ export function newProject({ name = "", width = 1200, height = 900 } = {}) {
   return {
     id: crypto.randomUUID(), name, size: [width, height], grid: createGrid(width, height), nextId: 1,
     names: {}, bonuses: [], links: [], sea: "#a9c7e0", land: "#8d9486", waste: "#6f5b45",
-    showTitle: true, titleAt: null, showNames: true, exported: false, fit: null,
+    showTitle: true, titleAt: null, showNames: true, exported: false, fit: null, world: null,
   };
 }
 
@@ -56,25 +57,43 @@ export function parse(data) {
     return { id: b.id, name: text(b.name, "a bonus name is wrong"), value, auto: b.auto === true, color: color(b.color), ids, box: spot(b.box), nameAt: spot(b.nameAt) };
   });
   const links = data.links.filter((l) => Array.isArray(l) && l.length === 2 && l.every((id) => isId(id) && present.has(id)) && l[0] !== l[1]).map(([a, b]) => [a, b]);
+  const world = readable(data.world, width, height), fit = recipe(data.fit);
   return {
     id: typeof data.id === "string" && /^[\w-]{1,64}$/.test(data.id) ? data.id : crypto.randomUUID(),
     name: text(data.name, "the map name is wrong"), size: [width, height], grid,
     nextId: Number.isInteger(data.nextId) ? Math.max(top + 1, data.nextId) : top + 1,
     names, bonuses, links, sea: color(data.sea), land: color(data.land), waste: color(data.waste ?? "#6f5b45"),
-    showTitle: data.showTitle !== false, titleAt: spot(data.titleAt), showNames: data.showNames !== false, exported: data.exported !== false, fit: recipe(data.fit),
+    showTitle: data.showTitle !== false, titleAt: spot(data.titleAt), showNames: data.showNames !== false, exported: data.exported !== false, fit: fit?.mountains && !world ? null : fit, world,
   };
 }
 
 // What a map was made from, so it can be made again. Without it a project still opens, just without the sliders.
 function recipe(v) {
   const within = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
-  if (!v || !Array.isArray(v.codes) || !v.codes.length || v.codes.length > 400 || !v.codes.every((c) => /^[A-Z0-9-]{2,8}$/.test(c))) return null;
+  if (!v || !within(v.territories, 20, 300) || !within(v.evenness, 0, 100) || !within(v.seed, 0, 2 ** 32 - 1)) return null;
+  const { territories, evenness, seed } = v;
+  if (["land", "closed", "pass"].includes(v.mountains)) return { mountains: v.mountains, territories, evenness, seed };
+  if (!Array.isArray(v.codes) || !v.codes.length || v.codes.length > 400 || !v.codes.every((c) => /^[A-Z0-9-]{2,8}$/.test(c))) return null;
   if (!Array.isArray(v.wastes) || v.wastes.length > 400 || !v.wastes.every((w) => within(w?.index, 0, 9999))) return null;
-  if (!within(v.territories, 20, 300) || !within(v.evenness, 0, 100) || !within(v.size, 4e4, 8.75e6) || !within(v.seed, 0, 2 ** 32 - 1)) return null;
+  if (!within(v.size, 4e4, 8.75e6)) return null;
   return {
-    codes: [...v.codes], territories: v.territories, evenness: v.evenness, context: v.context === true, join: v.join === true,
-    wastes: v.wastes.map(({ index, pass }) => ({ index, pass: pass === true })), size: v.size, seed: v.seed,
+    codes: [...v.codes], territories, evenness, context: v.context === true, join: v.join === true,
+    wastes: v.wastes.map(({ index, pass }) => ({ index, pass: pass === true })), size: v.size, seed,
   };
+}
+
+function readable(v, width, height) {
+  const named = (s) => typeof s === "string" && s.length > 0 && s.length <= 200;
+  if (!v || v.width !== width || v.height !== height || typeof v.title !== "string" || v.title.length > 200) return null;
+  if (!Array.isArray(v.countries) || !v.countries.every(named) || !Array.isArray(v.regions) || !v.regions.length || v.regions.length > 5000) return null;
+  if (!v.regions.every((r) => Array.isArray(r) && named(r[0]) && Number.isInteger(r[1]) && r[1] >= 0 && r[1] < v.countries.length)) return null;
+  try {
+    const { length } = createGrid(width, height).cells;
+    if (!decode(v.cells, length).every((c) => c === SEA || c === LAND || c === LAKE || c <= v.regions.length) || !decode(v.ranges, length).every((c) => c <= 20)) return null;
+  } catch {
+    return null;
+  }
+  return { title: v.title, width, height, countries: [...v.countries], regions: v.regions.map(([name, country]) => [name, country]), cells: v.cells, ranges: v.ranges };
 }
 
 function drawing(v) {

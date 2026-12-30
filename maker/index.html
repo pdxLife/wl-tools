@@ -19,7 +19,7 @@
 <main>
   <header class="page-head">
     <h1>Map maker</h1>
-    <p class="lede" id="lede">Make a map for War.app without any drawing software. Generate one, start from real countries, draw the land or trace a picture, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
+    <p class="lede" id="lede">Make a map for War.app without any drawing software. Generate one, start from real countries or a fantasy world, draw the land or trace a picture, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
   </header>
 
   <section class="card" id="start" hidden>
@@ -32,6 +32,7 @@
             <option value="empty">An empty map or a picture</option>
             <option value="generated">A generated map</option>
             <option value="borders">Real borders</option>
+            <option value="azgaar">A fantasy world from Azgaar</option>
           </select>
         </label>
         <label>Size
@@ -53,6 +54,14 @@
         <label id="newContinentsRow">Continents <input type="number" id="newContinents" min="2" max="5" value="3" required></label>
         <label data-start="borders">Divided into
           <select id="newMode"></select>
+        </label>
+        <label data-start="azgaar">World file from Azgaar <input type="file" id="newFile" accept=".json,application/json"></label>
+        <label data-start="azgaar">High mountains
+          <select id="newMountains">
+            <option value="land">Part of the territories</option>
+            <option value="pass">Wasteland with one pass</option>
+            <option value="closed">Wasteland nobody can cross</option>
+          </select>
         </label>
         <label id="newCountRow">Territories <input type="number" id="newCount" min="20" max="300" value="100" required></label>
       </div>
@@ -77,6 +86,16 @@
           <label class="check"><input type="checkbox" id="newContext" checked> Show the countries around them as unused land</label>
           <p class="small">You get a whole map with real names, connections over water and bonuses. Borders are simplified, come from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> and aren't a political statement. Crimea is part of Ukraine here; elsewhere the data mostly shows who controls an area.</p>
         </div>
+      </div>
+      <div class="small" data-start="azgaar">
+        <p><a href="https://azgaar.github.io/Fantasy-Map-Generator/" target="_blank" rel="noopener">Azgaar's Fantasy Map Generator</a> is a free page that invents whole worlds with countries, provinces and names. Its author lets you <a href="https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Policy" target="_blank" rel="noopener">use the maps you make there</a> for anything.</p>
+        <ol>
+          <li>Open it, and choose <b>New Map</b> until you like the world.</li>
+          <li>Open the menu with the arrow at the top left, then choose <b>Export</b>.</li>
+          <li>Under "Export to JSON", choose <b>Full</b> and save the file.</li>
+          <li>Choose that file here.</li>
+        </ol>
+        <p>Its provinces become territories, joined or split to fit your number, and its countries become bonuses. Land that belongs to no country becomes unused land. The file stays on your computer.</p>
       </div>
       <p class="small" data-start="empty">With a picture, the map takes its proportions. The picture is only a guide and never becomes part of the map, but what you trace from it does, so only trace pictures you made or may reuse.</p>
       <div class="row-actions"><button class="btn primary">Start</button></div>
@@ -162,7 +181,7 @@
         <h2>Fit the regions</h2>
         <label class="range"><span class="between">Territories <output id="fitCountOut"></output></span> <input type="range" id="fitCount" min="20" max="300"></label>
         <label class="range"><span class="between">Joining and splitting</span> <input type="range" id="fitEven" min="0" max="100" step="10" aria-describedby="fitEnds">
-          <span class="between small" id="fitEnds"><span>Real regions</span><span>Even sizes</span></span></label>
+          <span class="between small" id="fitEnds"><span id="fitReal">Real regions</span><span>Even sizes</span></span></label>
         <p class="small" id="fitResult" role="status"></p>
         <p class="small">Moving a slider makes the map again. It replaces everything you've drawn, renamed, connected or grouped. Undo brings it back.</p>
       </section>

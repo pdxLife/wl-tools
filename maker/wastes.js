@@ -46,10 +46,10 @@ function longest(start, inside, w, cost) {
 export function raiseWalls(grid, areas, typical, rand) {
   const { w, h, cells } = grid;
   const marks = new Uint8Array(cells.length), middle = new Uint8Array(cells.length);
-  areas.forEach(({ outlines }, k) => {
-    for (const outline of outlines) {
-      const mask = { ...createGrid(0, 0), w, h, cells: new Uint16Array(cells.length) };
-      fillRings(mask, [outline], 1);
+  areas.forEach(({ outlines, mask: drawn }, k) => {
+    for (const outline of outlines ?? [null]) {
+      const mask = { ...createGrid(0, 0), w, h, cells: drawn ?? new Uint16Array(cells.length) };
+      if (outline) fillRings(mask, [outline], 1);
       const parts = patches(mask, (v) => v === 1).list.sort((a, b) => b.cells.length - a.cells.length);
       const deep = depths(mask.cells, w, h);
       for (const { cells: part } of parts.filter((p) => p.cells.length > parts[0].cells.length * 0.2)) {

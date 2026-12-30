@@ -7,7 +7,8 @@ import { letter } from "./lettering.js";
 import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
 import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
-import { fromBorders, listed } from "./world.js";
+import { readWorld } from "./azgaar.js";
+import { fromBorders, fromWorld, listed } from "./world.js";
 
 const $ = (id) => document.getElementById(id);
 const STEPS = {
@@ -61,7 +62,7 @@ function html(name, props = {}, ...children) {
 }
 
 const meta = () => {
-  const { grid, id, nextId, exported, ...rest } = P;
+  const { grid, id, nextId, exported, world, ...rest } = P;
   return JSON.stringify(rest);
 };
 const newId = () => P.nextId++;
@@ -278,6 +279,7 @@ function renderPanels() {
 function renderFit() {
   $("fitCount").value = $("fitCountOut").textContent = P.fit.territories;
   $("fitEven").value = P.fit.evenness;
+  $("fitReal").textContent = P.fit.mountains ? "Azgaar's provinces" : "Real regions";
   const n = shape.ids.length;
   $("fitResult").textContent = n === P.fit.territories ? "" : `The map has ${n} now.`;
 }
@@ -661,15 +663,16 @@ const generateInto = (options) => {
   fillWith(generate({ width: P.size[0], height: P.size[1], ...options }));
   P.fit = null;
 };
+const fromAzgaar = (world, { seed, ...options }) => fromWorld(world, options, random(seed));
 const fromRecipe = (borders, { seed, ...options }) => fromBorders(borders, { mode: "fitted", ...options }, random(seed));
 
 async function refit() {
   const project = P, turn = (refit.turn = (refit.turn ?? 0) + 1);
   const fit = { ...P.fit, territories: Number($("fitCount").value), evenness: Number($("fitEven").value) };
   try {
-    const borders = await loadBorders();
+    const borders = P.fit.mountains ? null : await loadBorders();
     if (P !== project || turn !== refit.turn) return;
-    const made = fromRecipe(borders, fit);
+    const made = borders ? fromRecipe(borders, fit) : fromAzgaar(P.world, fit);
     if (made.width !== P.size[0] || made.height !== P.size[1]) throw new Error();
     change(() => {
       fillWith(made);
@@ -678,7 +681,7 @@ async function refit() {
     sayNoPass(made);
   } catch {
     if (P !== project) return;
-    toast("The map couldn't be made again. Start a new map from Real borders instead.");
+    toast("The map couldn't be made again. Start a new map instead.");
     renderPanels();
   }
 }
@@ -983,27 +986,48 @@ function showStartFields() {
   for (const e of document.querySelectorAll("[data-start]")) e.hidden = e.dataset.start !== how;
   $("newContinentsRow").hidden = how !== "generated" || $("newKind").value !== "continents";
   $("newCountRow").hidden = how === "empty" || (how === "borders" && $("newMode").value !== "fitted");
-  if (how === "borders") {
+  $("newFile").required = how === "azgaar";
+  if (how === "azgaar") $("newCount").max = 300;
+  else if (how === "borders") {
     $("newCount").max = 300;
     loadPicker();
-    return showMode();
-  }
-  limitCount($("newCount"), $("newSize").value.split("x").map(Number), $("newKind").value);
+    showMode();
+  } else limitCount($("newCount"), $("newSize").value.split("x").map(Number), $("newKind").value);
 }
+
+const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 async function startFromBorders(size) {
   let made, fit = null;
   try {
     const [borders, { mode, ...options }] = chosenBorders();
-    const recipe = { ...options, evenness: 50, size, seed: crypto.getRandomValues(new Uint32Array(1))[0] };
+    const recipe = { ...options, evenness: 50, size, seed: newSeed() };
     if (mode === "fitted") fit = recipe;
     made = fromRecipe(borders, { ...recipe, mode });
   } catch (err) {
     return toast(err.message);
   }
+  await openMade(made, fit);
+}
+
+async function startFromAzgaar(size) {
+  let made, world;
+  const fit = { mountains: $("newMountains").value, territories: Number($("newCount").value), evenness: 50, seed: newSeed() };
+  try {
+    world = readWorld(await $("newFile").files[0].text(), size);
+    made = fromAzgaar(world, fit);
+  } catch (err) {
+    return toast(err.message);
+  }
+  await openMade(made, fit, world);
+  $("newFile").value = "";
+}
+
+async function openMade(made, fit, world = null) {
   await open(newProject({ name: $("newName").value.trim(), width: made.width, height: made.height }));
   fillWith(made);
   P.fit = fit;
+  P.world = world;
   shape = null;
   updateValues();
   refresh();
@@ -1030,6 +1054,7 @@ function setupProjects() {
     e.preventDefault();
     let [width, height] = $("newSize").value.split("x").map(Number), image = null;
     if ($("newStart").value === "borders") return startFromBorders(width * height);
+    if ($("newStart").value === "azgaar") return startFromAzgaar(width * height);
     const generated = $("newStart").value === "generated";
     const file = !generated && $("newPicture").files[0];
     if (file) {

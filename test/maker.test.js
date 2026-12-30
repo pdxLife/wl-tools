@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { suggestGroups, suggestValue } from "../maker/bonuses.js";
 import { check } from "../maker/checks.js";
 import { connectionLines, linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
@@ -8,7 +10,8 @@ import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
 import { STYLE_COUNT, namer } from "../maker/names.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import * as data from "../maker/borders.js";
-import { fromBorders, readBorders } from "../maker/world.js";
+import { readWorld } from "../maker/azgaar.js";
+import { fromBorders, fromWorld, readBorders } from "../maker/world.js";
 import { rasterize, trace } from "../maker/trace.js";
 
 const rect = (grid, x0, y0, x1, y1, value) => {
@@ -582,4 +585,73 @@ test("wasteland survives saving and is drawn in its own colour, never as a terri
   assert.ok(!shape.ids.includes(WASTE));
   const { svg } = outputs(p);
   assert.ok(svg.includes(`fill="${p.waste}"`) && !svg.includes(`Territory_${WASTE}"`));
+});
+
+function azgaar(change = () => {}) {
+  const W = 60, H = 40, S = 10, cells = [], vertices = [];
+  for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) vertices.push({ i: vertices.length, p: [x * S, y * S] });
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const land = x > 3 && x < 56 && y > 3 && y < 36, lake = x > 40 && x < 47 && y > 10 && y < 17;
+    const column = Math.floor((x - 4) / 6.5), row = Math.floor((y - 4) / 8), wild = x > 50 && y > 29, a = y * (W + 1) + x;
+    const state = land && !lake && !wild ? 1 + (column >> 1) : 0;
+    cells.push({ i: cells.length, v: [a, a + 1, a + W + 2, a + W + 1], f: lake ? 3 : land ? 2 : 1, h: !land || lake ? 10 : x > 8 && x < 40 && (y === 19 || y === 20) ? 80 : 30, state, province: state && 1 + column + row * 8 });
+  }
+  const world = {
+    info: { mapName: "Testland", width: W * S, height: H * S },
+    pack: {
+      cells, vertices, features: [0, { i: 1, type: "ocean" }, { i: 2, type: "island" }, { i: 3, type: "lake" }],
+      states: [{ i: 0, name: "Neutrals" }, ...["Ardia", "Borland", "Cestria", "Dunmark"].map((name, k) => ({ i: k + 1, name }))],
+      provinces: [0, ...Array.from({ length: 32 }, (_, k) => ({ i: k + 1, name: `Shire ${String.fromCharCode(65 + (k % 26))}${k}`, state: 1 + ((k % 8) >> 1) }))],
+    },
+  };
+  change(world);
+  return JSON.stringify(world);
+}
+
+test("an Azgaar world keeps its provinces, countries, lake and unclaimed land", () => {
+  const world = readWorld(azgaar(), 1.4e6);
+  assert.deepEqual([world.title, world.countries, world.regions.length], ["Testland", ["Ardia", "Borland", "Cestria", "Dunmark"], 32]);
+  const made = fromWorld(world, { territories: 32, evenness: 0 }, random(1));
+  assert.equal(made.count, 32);
+  assert.ok(Object.values(made.names).filter((n) => /^Shire [A-Z]\d+$/.test(n)).length >= 28);
+  assert.ok(made.bonuses.some((b) => /Ardia/.test(b.name)));
+  assert.ok(made.cells.includes(LAND));
+  const w = world.width / CELL, k = Math.min(w / 572, world.height / CELL / 372);
+  assert.equal(made.cells[Math.round(world.height / CELL / 2 + (140 - 200) * k) * w + Math.round(w / 2 + (435 - 300) * k)], SEA);
+});
+
+test("an Azgaar world fits any number, and its mountains block the way or leave one pass", () => {
+  const world = readWorld(azgaar(), 1.4e6);
+  for (const territories of [20, 60, 120]) assert.equal(fromWorld(world, { territories }, random(2)).count, territories);
+  const count = (mountains) => {
+    const made = fromWorld(world, { territories: 60, mountains }, random(2));
+    return [made.cells.includes(WASTE), made.links.length];
+  };
+  assert.deepEqual([count("land"), count("closed"), count("pass")], [[false, 0], [true, 0], [true, 1]]);
+});
+
+test("files that aren't a whole Azgaar world say what to choose instead", () => {
+  assert.throws(() => readWorld("a .map file|1|2", 1e6), /Export to JSON/);
+  assert.throws(() => readWorld("null", 1e6), /Export to JSON/);
+  assert.throws(() => readWorld('{"type":"FeatureCollection","features":[]}', 1e6), /Export to JSON/);
+  assert.throws(() => readWorld(azgaar((w) => (w.pack.cells[500].v = [1, 2, 999999])), 1e6), /damaged/);
+  assert.throws(() => readWorld(azgaar((w) => (w.pack.states = [])), 1e6), /no countries/);
+  const bare = readWorld(azgaar((w) => (w.pack.provinces = [0])), 1.4e6);
+  assert.deepEqual(bare.regions.map(([name]) => name), ["Ardia", "Borland", "Cestria", "Dunmark"]);
+  assert.equal(fromWorld(bare, { territories: 40 }, random(3)).count, 40);
+});
+
+test("a project keeps its Azgaar world, and drops the sliders when it's damaged", () => {
+  const world = readWorld(azgaar(), 1e6);
+  const p = { ...newProject({ width: world.width, height: world.height }), world, fit: { mountains: "pass", territories: 60, evenness: 50, seed: 7 } };
+  const file = () => JSON.parse(JSON.stringify(serialize(p)));
+  assert.deepEqual([parse(file()).world, parse(file()).fit], [world, p.fit]);
+  for (const damage of [{ cells: "AAAA" }, { width: 10 }, { countries: [] }, { regions: [["X", 0]] }, { ranges: null }]) {
+    const back = parse({ ...file(), world: { ...world, ...damage } });
+    assert.deepEqual([back.world, back.fit], [null, null]);
+  }
+});
+
+test("the page's own script has no syntax errors", () => {
+  execFileSync(process.execPath, ["--check", fileURLToPath(new URL("../maker/app.js", import.meta.url))]);
 });
