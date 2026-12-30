@@ -1,4 +1,4 @@
-import { nearest } from "../map/links.js";
+import { nearest } from "../planner/links.js";
 import { neighbours } from "./bonuses.js";
 import { CELL, LAND, WASTE, census, centres, isTerritory } from "./grid.js";
 import { pathOf, trace } from "./trace.js";

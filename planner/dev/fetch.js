@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { readDetails } from "./details.js";
 
 const [dir, ...ids] = process.argv.slice(2);
-if (!dir || !ids.length) throw new Error("usage: node map/dev/fetch.js <folder> <map ID>...");
+if (!dir || !ids.length) throw new Error("usage: node planner/dev/fetch.js <folder> <map ID>...");
 
 // The request war.app's own client sends, captured from its map pages. The client version in it
 // (v6.09.0) may have to follow war.app updates if the service starts refusing it.

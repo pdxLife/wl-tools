@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { farLinks } from "../map/links.js";
+import { farLinks } from "../planner/links.js";
 
 const square = (id, x, y, next) => ({ id, d: `M${x} ${y}L${x + 10} ${y}L${x + 10} ${y + 10}L${x} ${y + 10}Z`, next });
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { suggest } from "../map/suggest.js";
-import { simulate } from "../map/sim.js";
+import { suggest } from "../planner/suggest.js";
+import { simulate } from "../planner/sim.js";
 
 // 1-2-3-4-5 in a row; bonus A (+2) is 1, 2, 3 and bonus B (+3) is 4, 5.
 const MAP = {

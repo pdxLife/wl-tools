@@ -1,4 +1,4 @@
-import { nearest } from "../map/links.js";
+import { nearest } from "../planner/links.js";
 import { neighbours, suggestGroups } from "./bonuses.js";
 import { ROOM } from "./checks.js";
 import { measure } from "./export.js";

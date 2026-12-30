@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KEY, MAX_PLANS, dropPlan, getPlan, mergeWithSaved, planId, putPlan, readPlans } from "../map/plans.js";
+import { KEY, MAX_PLANS, dropPlan, getPlan, mergeWithSaved, planId, putPlan, readPlans } from "../planner/plans.js";
 
 const DAY = 864e5;
 const NOW = Date.UTC(2026, 11, 10);
