@@ -242,7 +242,8 @@ details to a new drawing by number.
 - **Wastelands** (`maker/wastes.js`) are mountains and deserts nobody can cross, off until the map's creator
   ticks them. A whole range would swallow the countries in it, so each becomes a wall along the middle of
   its area. **One pass** adds a single connection over it, **Closed** none; a part of the map that would be
-  cut off completely still gets one. Land cut off by a wall becomes a territory of its own, or wasteland if
+  cut off completely still gets one. If all the territories facing each other over a wall already touch, there's
+  nothing for a pass to join, and the page says so. Land cut off by a wall becomes a territory of its own, or wasteland if
   it's small. On any map, **Paint wasteland** draws them by hand and **Connect** adds or removes a pass.
 - **Suggest bonuses** groups neighbouring territories that have no bonus. The suggested income is the
   number of territories minus 1, or minus 2 from 6 territories up when at most 2 need defending, after
