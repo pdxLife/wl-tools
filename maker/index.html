@@ -32,7 +32,7 @@
             <option value="empty">An empty map or a picture</option>
             <option value="generated">A generated map</option>
             <option value="borders">Real borders</option>
-            <option value="azgaar">A fantasy world from Azgaar</option>
+            <option value="azgaar">A fantasy world</option>
           </select>
         </label>
         <label>Size
@@ -55,7 +55,37 @@
         <label data-start="borders">Divided into
           <select id="newMode"></select>
         </label>
-        <label data-start="azgaar">World file from Azgaar <input type="file" id="newFile" accept=".json,application/json"></label>
+        <label data-start="azgaar">Land
+          <select id="newLand">
+            <option value="">Surprise me</option>
+            <option value="pangea">One continent</option>
+            <option value="continents">Several continents</option>
+            <option value="oldWorld">Continents close together</option>
+            <option value="mediterranean">Land around a sea</option>
+            <option value="highIsland">One large island</option>
+            <option value="archipelago">Many islands</option>
+          </select>
+        </label>
+        <label data-start="azgaar">Countries <input type="number" id="newStates" min="2" max="30" placeholder="Auto"></label>
+        <label data-start="azgaar">Country sizes
+          <select id="newSizes">
+            <option value="">Natural</option>
+            <option value="even">Similar</option>
+            <option value="mixed">Very different</option>
+          </select>
+        </label>
+        <label data-start="azgaar">Names
+          <select id="newNames">
+            <option value="">Surprise me</option>
+            <option value="european">European</option>
+            <option value="english">English</option>
+            <option value="oriental">Asian and Middle Eastern</option>
+            <option value="antique">Ancient</option>
+            <option value="highFantasy">Fantasy: elves and dwarves</option>
+            <option value="darkFantasy">Dark fantasy</option>
+            <option value="world">From all over the world</option>
+          </select>
+        </label>
         <label data-start="azgaar">High mountains
           <select id="newMountains">
             <option value="land">Part of the territories</option>
@@ -87,18 +117,28 @@
           <p class="small">You get a whole map with real names, connections over water and bonuses. Borders are simplified, come from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> and aren't a political statement. Crimea is part of Ukraine here; elsewhere the data mostly shows who controls an area.</p>
         </div>
       </div>
-      <div class="small" data-start="azgaar">
-        <p><a href="https://azgaar.github.io/Fantasy-Map-Generator/" target="_blank" rel="noopener">Azgaar's Fantasy Map Generator</a> is a free page that invents whole worlds with countries, provinces and names. Its author lets you <a href="https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Policy" target="_blank" rel="noopener">use the maps you make there</a> for anything.</p>
-        <ol>
-          <li>Open it, and choose <b>New Map</b> until you like the world.</li>
-          <li>Open the menu with the arrow at the top left, then choose <b>Export</b>.</li>
-          <li>Under "Export to JSON", choose <b>Full</b> and save the file.</li>
-          <li>Choose that file here.</li>
-        </ol>
-        <p>Its provinces become territories, joined or split to fit your number, and its countries become bonuses. Land that belongs to no country becomes unused land. The file stays on your computer.</p>
+      <div class="picker" data-start="azgaar">
+        <div class="row-actions">
+          <button class="btn primary" id="useWorld" hidden>Use this world</button>
+          <button type="button" class="btn primary" id="makeWorld">Make a world</button>
+          <button type="button" class="btn" id="anotherWorld" hidden>Another one</button>
+          <button type="button" class="btn" id="changeWorld" hidden>Change it</button>
+          <span class="small" id="worldWait" role="status"></span>
+        </div>
+        <div id="worldBox" hidden>
+          <div class="picker-map fantasy"><svg id="fantasyWorld" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The fantasy world: click countries to leave them out"></svg></div>
+          <p class="picked" id="worldCount" role="status"></p>
+          <p class="small">Click a country to leave it out. It becomes unused land, and the map zooms in on the rest.</p>
+        </div>
+        <p class="small">Worlds are made by <a href="https://azgaar.github.io/Fantasy-Map-Generator/" target="_blank" rel="noopener">Azgaar's Fantasy Map Generator</a>, which lets you <a href="https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Policy" target="_blank" rel="noopener">use its maps</a> for anything. This page has its own copy, so nothing leaves your computer.</p>
+        <details class="small">
+          <summary>I already have a world from Azgaar's page</summary>
+          <p>There, open the menu with the arrow at the top left and choose <b>Export</b>. Under "Export to JSON", choose <b>Full</b> and save the file. Then choose it here.</p>
+          <label>World file <input type="file" id="newFile" accept=".json,application/json"></label>
+        </details>
       </div>
       <p class="small" data-start="empty">With a picture, the map takes its proportions. The picture is only a guide and never becomes part of the map, but what you trace from it does, so only trace pictures you made or may reuse.</p>
-      <div class="row-actions"><button class="btn primary">Start</button></div>
+      <div class="row-actions" id="startButton"><button class="btn primary">Start</button></div>
     </form>
   </section>
 
@@ -290,6 +330,9 @@
     <p class="small">Maps are kept in this browser only. Save a project file to keep a copy or move a map to another computer.</p>
   </section>
 </main>
+<div id="worldTools" class="world-tools">
+  <div class="world-bar"><span>Change the world with Azgaar's tools: open the menu with the arrow at the top left.</span><button type="button" class="btn primary" id="doneWorld">Done</button></div>
+</div>
 <div class="toast" id="toast" role="status" hidden><span></span><button type="button" class="btn">Undo</button></div>
 <script type="module" src="app.js"></script>
 </body>

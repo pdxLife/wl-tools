@@ -1,0 +1,6 @@
+import{E as e,a as t}from"./node-utils-C6c-U09T.js";import{G as n,sn as r}from"./options-model-g1quuUeT.js";import{t as i}from"./layers-BfH8EJ-D.js";var a=`diplomacyMark`,o=0;function s(n){for(let i of pack.states){if(!i.i||i.removed)continue;let a=i.diplomacy?.[n],o=a&&r[a]?.color||`#4682b4`;t(`state${i.i}`)?.setAttribute(`fill`,o),t(`state-gap${i.i}`)?.setAttribute(`stroke`,o),t(`state-border${i.i}`)?.setAttribute(`stroke`,e(o).darker().hex())}c(n)}function c(e){if(e===o&&t(a))return;l(),o=e;let{cells:r}=pack,s=[];for(let t of r.i)r.state[t]===e&&s.push(t);let c=n(s,pack);c&&i.get(`controls`).find()?.insertAdjacentHTML(`beforeend`,`<g id="${a}" pointer-events="none" fill="none">
+      <path d="${c}" stroke="#fff" stroke-width="3" stroke-opacity=".8" />
+      <path d="${c}" stroke="#000" stroke-width="2" stroke-dasharray="8 6">
+        <animate attributeName="stroke-dashoffset" from="0" to="-14" dur="0.7s" repeatCount="indefinite" />
+      </path>
+    </g>`)}function l(){o=0,t(a)?.remove()}export{s as n,l as t};

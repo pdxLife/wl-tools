@@ -10,7 +10,7 @@ import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
 import { STYLE_COUNT, namer } from "../maker/names.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import * as data from "../maker/borders.js";
-import { readWorld } from "../maker/azgaar.js";
+import { parseWorld, readWorld as fromData } from "../maker/azgaar.js";
 import { fromBorders, fromWorld, readBorders } from "../maker/world.js";
 import { rasterize, trace } from "../maker/trace.js";
 
@@ -587,6 +587,7 @@ test("wasteland survives saving and is drawn in its own colour, never as a terri
   assert.ok(svg.includes(`fill="${p.waste}"`) && !svg.includes(`Territory_${WASTE}"`));
 });
 
+const readWorld = (text, size, without) => fromData(parseWorld(text), size, without);
 function azgaar(change = () => {}) {
   const W = 60, H = 40, S = 10, cells = [], vertices = [];
   for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) vertices.push({ i: vertices.length, p: [x * S, y * S] });

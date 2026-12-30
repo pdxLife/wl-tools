@@ -7,7 +7,7 @@ import { letter } from "./lettering.js";
 import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
 import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
-import { readWorld } from "./azgaar.js";
+import { chosenWorld, forgetWorld, setupFantasy } from "./fantasy.js";
 import { fromBorders, fromWorld, listed } from "./world.js";
 
 const $ = (id) => document.getElementById(id);
@@ -986,7 +986,7 @@ function showStartFields() {
   for (const e of document.querySelectorAll("[data-start]")) e.hidden = e.dataset.start !== how;
   $("newContinentsRow").hidden = how !== "generated" || $("newKind").value !== "continents";
   $("newCountRow").hidden = how === "empty" || (how === "borders" && $("newMode").value !== "fitted");
-  $("newFile").required = how === "azgaar";
+  $("startButton").hidden = how === "azgaar";
   if (how === "azgaar") $("newCount").max = 300;
   else if (how === "borders") {
     $("newCount").max = 300;
@@ -1014,13 +1014,13 @@ async function startFromAzgaar(size) {
   let made, world;
   const fit = { mountains: $("newMountains").value, territories: Number($("newCount").value), evenness: 50, seed: newSeed() };
   try {
-    world = readWorld(await $("newFile").files[0].text(), size);
+    world = chosenWorld(size);
     made = fromAzgaar(world, fit);
   } catch (err) {
     return toast(err.message);
   }
   await openMade(made, fit, world);
-  $("newFile").value = "";
+  forgetWorld();
 }
 
 async function openMade(made, fit, world = null) {
@@ -1044,6 +1044,7 @@ function sayNoPass(made) {
 function setupProjects() {
   $("showStart").onclick = showStart;
   setupPicker();
+  setupFantasy(toast);
   $("newStart").onchange = $("newKind").onchange = $("newMode").onchange = showStartFields;
   $("newSize").onchange = () => {
     $("newCount").value = { "1000x750": 40, "1400x1000": 100, "2000x1500": 200 }[$("newSize").value];

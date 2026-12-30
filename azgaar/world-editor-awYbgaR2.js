@@ -1,0 +1,51 @@
+import{a as e,i as t}from"./node-utils-C6c-U09T.js";import{Wt as n,n as r,nn as i,u as a}from"./options-model-g1quuUeT.js";import{D as o,H as s,l as c}from"./app-qdxBEmce.js";import{n as l,r as u}from"./projection-C89DNr6J.js";import{t as d}from"./dialog-BGHaf-ct.js";import{t as f}from"./orthographic-BqTv2R8B.js";import{O as p,T as m,g as h,i as g,r as _}from"./index-GMZ7MzOX.js";var v=`worldEditor`,y=[`mapSize`,`latitude`,`longitude`],b=100,x={type:`MultiPolygon`,coordinates:`-180 69 -170 66 -180 65 180 65 179 63 170 60 164 60 162 55 157 51 155 55 164 61 142 59 135 55 141 53 140 48 135 43 128 40 126 34 124 40 118 39 122 30 116 23 109 22 106 19 109 12 105 10 100 13 99 10 104 1 98 8 97 17 91 23 87 21 80 16 78 8 73 21 66 25 61 25 48 30 52 24 56 25 60 22 58 19 43 13 43 17 35 28 33 29 39 16 44 10 51 12 47 3 40 -3 39 -6 41 -15 35 -20 35 -24 28 -33 20 -35 15 -27 12 -17 14 -12 12 -5 9 -1 10 3 4 6 -8 4 -17 12 -17 21 -14 26 -10 30 -6 36 10 37 11 33 19 30 21 33 34 31 36 36 28 37 26 39 41 43 31 47 29 41 23 40 13 46 18 40 15 40 9 44 3 43 -2 37 -9 37 -9 43 -2 43 -2 49 9 54 21 55 23 59 21 63 13 55 10 59 6 59 5 62 19 70 28 71 40 68 35 64 61 70 69 68 67 71 80 72 87 75 111 77 109 74 140 71 140 73 159 71 161 69 179 69,-87 67 -86 70 -81 67 -86 67 -94 61 -92 57 -82 55 -81 52 -77 57 -78 62 -70 61 -68 58 -65 60 -62 56 -56 52 -60 50 -66 50 -64 46 -60 46 -65 44 -70 44 -76 38 -76 36 -81 31 -81 25 -84 30 -95 29 -97 27 -98 22 -94 18 -87 22 -89 16 -83 15 -81 9 -77 9 -71 11 -62 11 -57 6 -53 5 -49 0 -35 -5 -35 -9 -39 -14 -42 -23 -46 -24 -49 -29 -57 -37 -62 -39 -66 -47 -71 -54 -75 -52 -76 -47 -71 -32 -70 -18 -76 -15 -81 -5 -80 1 -77 4 -80 8 -86 10 -88 13 -95 16 -103 18 -106 23 -115 30 -109 23 -114 27 -117 33 -124 39 -125 48 -134 58 -147 61 -158 56 -158 58 -166 61 -161 65 -168 66 -162 70 -157 71 -137 69 -128 70 -114 68 -95 68 -95 72,-180 -85 -158 -85 -135 -74 -104 -73 -77 -77 -60 -82 -10 -71 29 -70 56 -66 68 -72 88 -66 145 -67 171 -72 160 -81 178 -84,144 -15 145 -15 146 -19 149 -20 150 -22 153 -25 154 -28 153 -32 152 -33 150 -37 146 -39 141 -38 140 -36 137 -35 138 -33 136 -35 134 -33 131 -31 126 -32 124 -34 120 -34 118 -35 115 -34 116 -32 114 -28 113 -24 114 -22 121 -20 123 -16 127 -14 128 -15 132 -11 137 -12 135 -15 139 -17 141 -17 142 -15 143 -11,-21 83 -32 82 -23 81 -12 81 -20 79 -19 74 -24 73 -22 70 -32 68 -40 65 -43 60 -48 61 -54 67 -55 73 -59 76 -69 76 -73 78 -68 80 -57 82 -35 84,134 -3 138 -2 145 -4 149 -9 148 -10 145 -8 143 -9 139 -7 138 -5 134 -4 131 -1 134 -1,119 1 118 1 117 -1 116 -4 113 -3 110 -3 109 0 110 2 111 2 117 7 119 5 117 3,50 -15 47 -25 45 -26 44 -25 43 -22 44 -20 44 -17 44 -16 46 -16 48 -15 49 -12,-82 74 -69 71 -62 67 -65 63 -69 62 -78 65 -73 68 -79 70 -89 70 -88 74,106 -6 103 -4 99 2 95 5 97 5 101 2 104 0 105 -2 106 -3,141 36 136 33 135 35 136 36 139 38 140 41 142 39,-2 58 0 53 1 51 -6 50 -4 55 -6 57 -5 59,-108 73 -101 70 -106 69 -113 69 -119 72 -118 73,-62 82 -81 76 -89 76 -85 79 -92 82 -73 83,124 0 120 0 123 -5 120 -3 119 -3 121 1,174 -42 169 -47 167 -46 171 -43 173 -40,111 -6 116 -8 115 -9 105 -7 106 -6,-57 50 -53 49 -53 48 -59 48 -57 51,175 -37 179 -38 176 -41 174 -40 174 -35,123 17 122 14 121 14 120 15 121 19,-78 23 -74 20 -78 20 -79 22 -83 23,-15 66 -14 65 -19 63 -24 66,127 7 125 6 124 8 126 9`.split(`,`).map(e=>{let t=e.trim().split(/\s+/).map(Number),n=t.flatMap((e,n)=>n%2?[]:[[t[n],t[n+1]]]);return[[...n,n[0]]]})},S=[{id:`whole`,label:()=>g(`Whole world`),mapSize:100,latitude:50},{id:`northern`,label:()=>g(`Northern`),mapSize:33,latitude:25},{id:`tropical`,label:()=>g(`Tropical`),mapSize:33,latitude:50},{id:`southern`,label:()=>g(`Southern`),mapSize:33,latitude:75}],C=new class{dragged=null;draft={mapSize:100,latitude:50,longitude:50};open(){options.app.mode||(this.render(),this.draw(),d.open(v,{title:g(`World Editor`),position:{my:`right top`,at:`right-10 top+10`,of:window},buttons:[{label:g(`Apply`),onClick:this.apply,tip:g(`Apply current settings to the map`)}],footer:`<div data-tip="${g(`Automatically update world on input changes and button clicks`)}">
+        ${s(`worldAutoChange`,`<i>${g(`auto-apply changes`)}</i>`,`checked`)}
+      </div>`}))}draw(){let{mapSize:e,latitude:t,longitude:n}=options.map.geography;this.draft={mapSize:e,latitude:t,longitude:n},this.fill()}fill(){for(let e of t(`worldSettings`).querySelectorAll(`slider-input`))e.value=String(this.draft[e.dataset.key]);this.drawArea()}render(){d.destroy(v),t(`dialogs`).insertAdjacentHTML(`beforeend`,this.getHtml());let e=t(`worldSettings`);e.addEventListener(`input`,this.onSettingInput),e.addEventListener(`change`,this.onSettingInput),t(`worldPreset`).addEventListener(`change`,this.onPreset),t(`worldGlobe`).addEventListener(`pointerdown`,this.onGlobeDrag),c(t(v),e=>y.includes(e)?this.draft[e]:void 0)}getHtml(){let e=(e,t,n,r)=>`
+      <tr data-tip="${n}">
+        <td><i data-locked="0" id="lock_${e}" class="icon-lock-open"></i></td>
+        <td>${t}</td>
+        <td><slider-input data-key="${e}" ${r}></slider-input></td>
+      </tr>
+      <tr class="info" data-tip="${n}"><td colspan="3" id="${e}Readout"></td></tr>`;return`<div id="${v}" class="dialog stable">
+      <style>
+        #${v} > div { width: auto; }
+        #worldSettings { border-collapse: collapse; }
+        #worldSettings td { padding: 0.15em 0.3em; white-space: nowrap; }
+        #worldSettings td:first-child { padding-right: 0; }
+        #worldSettings tr:not(.info) td:nth-child(2) { width: 4.5em; }
+        #${v} i[data-locked] { color: #626573; font-size: 0.8em; cursor: pointer; }
+        #worldSettings input[type="range"] { width: 9em; }
+        #worldSettings input[type="number"] { width: 3.6em; }
+        #worldSettings .info td { color: #666; font-size: 0.9em; padding: 0 0.3em 0.3em 1.4em; }
+        #worldSettings .globe td { padding: 0.3em 0 0; text-align: center; color: #666; font-size: 0.9em; }
+        #worldGlobe { display: inline-block; cursor: grab; touch-action: none; }
+        #worldGlobe.dragging { cursor: grabbing; }
+      </style>
+      <table id="worldSettings">
+        <tr>
+          <td></td>
+          <td>${g(`Preset`)}</td>
+          <td>
+            <select id="worldPreset">
+              ${S.map(e=>`<option value="${e.id}">${e.label()}</option>`).join(``)}
+              <option value="custom" disabled>${g(`Custom`)}</option>
+            </select>
+          </td>
+        </tr>
+        ${e(`mapSize`,g(`Map size`),g(`Set map size relative to the world size`),`min="1" max="100" step="0.1"`)}
+        ${((e,t)=>`<tr class="info" data-tip="${t}"><td colspan="3" id="${e}"></td></tr>`)(`worldMeridian`,_(g(`Length of Meridian. Almost half of the equator length`),g(`Fantasy world Meridian length relative to real-world Earth (20k km)`)))}
+        ${e(`latitude`,g(`Latitudes`),g(`Set a North-South map shift, set to 50 to make map center lie on Equator`),`min="0" max="100" step="0.1"`)}
+        ${e(`longitude`,g(`Longitudes`),g(`Set a West-East map shift, set to 50 to make map center lie on Prime meridian`),`min="0" max="100" step="0.1"`)}
+        <tr class="globe">
+          <td colspan="3">
+            <svg id="worldGlobe" width="19em" height="19em" viewBox="-2 -2 204 204" data-tip="${g(`Drag to move the map`)}">
+              <path class="sphere" fill="#e6eef5" stroke="#333" stroke-width="1" />
+              <path class="earth" fill="#c9d3bd" />
+              <path class="graticule" fill="none" stroke="#333" stroke-width="0.25" />
+              <path class="area" fill="#fff" fill-opacity="0.5" stroke="#333" stroke-width="1.4" />
+            </svg>
+            <div>${g(`Earth reference`)}</div>
+          </td>
+        </tr>
+      </table>
+    </div>`}onSettingInput=e=>{let t=e.target,n=t.dataset.key;t.localName===`slider-input`&&y.includes(n)&&(this.draft[n]=t.valueAsNumber,this.drawArea(),e.type===`change`&&this.applyChange())};onPreset=e=>{let t=S.find(({id:t})=>t===e.target.value);if(!t)return;let{mapSize:n,latitude:r}=t;Object.assign(this.draft,{mapSize:n,latitude:r}),this.fill(),this.applyChange()};onGlobeDrag=e=>{let t=e.currentTarget;t.setPointerCapture(e.pointerId),t.classList.add(`dragging`),this.dragged=this.getProjection();let n=!1,r=e=>{let r=new DOMPoint(e.clientX,e.clientY).matrixTransform(t.getScreenCTM().inverse()),i=this.dragged?.invert?.([r.x,r.y]);i&&(n=!0,this.setCentre(i[0],i[1]),this.fill())},i=()=>{t.removeEventListener(`pointermove`,r),t.removeEventListener(`pointerup`,i),t.removeEventListener(`pointercancel`,i),t.classList.remove(`dragging`),this.dragged=null,n&&(this.fill(),this.applyChange())};t.addEventListener(`pointermove`,r),t.addEventListener(`pointerup`,i),t.addEventListener(`pointercancel`,i)};applyChange(){e(`worldAutoChange`)?.checked&&this.apply()}apply=()=>{let{geography:e}=options.map;for(let t of y)e[t]!==this.draft[t]&&(e[t]=this.draft[t],i.set(t,this.draft[t]));a.calculate(),r.save(),o.updateWorld()};drawArea(){let{width:e,height:r}=options.map.graph,{unit:i,scale:o}=options.map.units.distance,{mapSize:s,latitude:c}=this.draft,d=a.getBox(this.draft),f=r*100/s,m=f*o*n()/200;t(`mapSizeReadout`).textContent=`${p(d.latT)}° × ${p(d.lonT)}° = ${p(e*o)} × ${p(r*o)} ${i}`,t(`latitudeReadout`).textContent=`${w(d.latN)} – ${w(d.latS)}`,t(`longitudeReadout`).textContent=`${T(d.lonW)} – ${T(d.lonE)}`,t(`worldMeridian`).textContent=`${g(`Meridian`)}: ${p(f*o)} ${i}${m?` = ${p(m)}% 🌏`:``}`;let _=S.find(e=>e.mapSize===s&&e.latitude===c);t(`worldPreset`).value=_?.id??`custom`;let v=this.dragged??this.getProjection(),y=l(v),b=u().extent([[d.lonW,d.latN],[d.lonE,d.latS]]),C=t(`worldGlobe`);C.querySelector(`.area`)?.setAttribute(`d`,h(y(b.outline())??``)),this.dragged||(C.querySelector(`.sphere`)?.setAttribute(`d`,h(y({type:`Sphere`})??``)),C.querySelector(`.earth`)?.setAttribute(`d`,h(y(x)??``)),C.querySelector(`.graticule`)?.setAttribute(`d`,h(y(u().step([30,30])())??``)))}getProjection(){let{latN:e,latS:t,lonW:n,lonE:r}=a.getBox(this.draft);return f().translate([b,b]).scale(b).clipAngle(90).rotate([-(n+r)/2,-(e+t)/2*.6])}setCentre(e,t){let{latT:n,lonT:r}=a.getBox(this.draft),i=m(t+n/2,-90+n,90),o=m(e+r/2,-180+r,180);this.draft.latitude=n>=180?50:p((90-i)/(180-n)*100,1),this.draft.longitude=r>=360?50:p((180-o)/(360-r)*100,1)}};function w(e){return`${Math.abs(p(e))}°${e>=0?`N`:`S`}`}function T(e){return`${Math.abs(p(e))}°${e>=0?`E`:`W`}`}export{C as WorldEditor};

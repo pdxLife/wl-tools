@@ -1,0 +1,1 @@
+import{a as e,c as t,i as n,l as r,o as i,s as a,t as o}from"./projection-C89DNr6J.js";function s(e,n){return[i(n)*t(e),t(n)]}s.invert=function(a){return function(o,s){var c=r(o*o+s*s),l=a(c),u=t(l),d=i(l);return[e(o*u,c*d),n(c&&s*u/c)]}}(n);function c(){return o(s).scale(249.5).clipAngle(90+a)}export{c as t};

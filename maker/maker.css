@@ -102,6 +102,7 @@ input[type="range"] { accent-color: var(--accent); }
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / 0.25); font-size: 14px; }
 
 .picker { margin-top: 14px; }
+.picker > .row-actions + div { margin-top: 10px; }
 .picker-map { border: 1px solid var(--line-2); border-radius: var(--radius-sm); overflow: hidden; background: #a9c7e0; margin-bottom: 10px; }
 .picker-map svg { display: block; width: 100%; max-height: 60vh; }
 #world > * { fill: #e8e6df; stroke: #6b7280; stroke-width: 0.6; stroke-linejoin: round; cursor: pointer; }
@@ -121,3 +122,12 @@ input[type="range"] { accent-color: var(--accent); }
 @media (max-width: 960px) {
   .map-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
+.fantasy path[data-country] { fill-opacity: 0.7; stroke: #1f2937; stroke-width: 1.6; cursor: pointer; }
+.fantasy path[data-country]:hover { opacity: 0.85; }
+.fantasy path.out { fill: #8d9486; }
+.fantasy .province-lines { fill: none; stroke: #1f2937; stroke-opacity: 0.35; stroke-width: 0.8; pointer-events: none; }
+.fantasy text { font-size: 15px; font-weight: 700; text-anchor: middle; fill: #111827; stroke: #fff; stroke-width: 3; paint-order: stroke; pointer-events: none; }
+.world-tools { position: fixed; inset: 0; z-index: -1; opacity: 0; visibility: hidden; display: flex; flex-direction: column; background: var(--surface); }
+.world-tools.open { z-index: 15; opacity: 1; visibility: visible; }
+.world-tools iframe { flex: 1; width: 100%; border: 0; }
+.world-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; }

@@ -1,0 +1,1 @@
+var e=null,t=[];function n(n,r=`info`){e?e(n,r):t.push([n,r])}function r(n){e=n;for(let e of t.splice(0))n(...e)}var i=[];function a(e){i.push(e)}function o(){return i.splice(0)}export{o as i,r as n,a as r,n as t};

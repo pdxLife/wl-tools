@@ -6,19 +6,25 @@ const wrong = (what) => new Error(`${what} On Azgaar's page, choose Export, then
 const even = (v, most) => 2 * Math.round(Math.min(most, v) / 2);
 const title = (v, spare) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : spare);
 
-export function readWorld(text, size) {
-  let data;
+export function parseWorld(text) {
   try {
-    data = JSON.parse(text);
+    return JSON.parse(text);
   } catch {
     throw wrong("This isn't Azgaar's JSON file.");
   }
+}
+
+// Countries are left out by their place in the list this gives without leaving any out.
+export function readWorld(data, size, without = new Set()) {
   const { pack, info } = data ?? {};
   if (!pack || ![pack.cells, pack.vertices, pack.features, pack.states, pack.provinces].every(Array.isArray)) throw wrong("This file doesn't hold a whole Azgaar world.");
   const corners = new Map(pack.vertices.map((v) => [v?.i, v?.p]));
   const byId = (list) => new Map(list.filter((x) => x?.i && !x.removed).map((x) => [x.i, x]));
   const states = byId(pack.states), provinces = byId(pack.provinces), features = byId(pack.features);
 
+  const seen = new Set(pack.cells.filter((c) => c?.h >= COAST && states.has(c.state)).map((c) => c.state));
+  [...seen].forEach((id, k) => without.has(k) && states.delete(id));
+  if (seen.size && [...seen].every((id) => !states.has(id))) throw new Error("Keep at least one country.");
   const outlines = new Map();
   let west = Infinity, north = Infinity, east = -Infinity, south = -Infinity;
   for (const c of pack.cells) {
