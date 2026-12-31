@@ -26,6 +26,17 @@ export function namer(rand, taken = []) {
 
 const PLAIN = /^(bonus|territory|central|(north|south)?(east|west)?(ern)?)$/i;
 
+// "Northern Ardia" and "Southern Ardia 2" share "Ardia". It counts when more than half of the names have it.
+export function sharedName(names) {
+  const counts = new Map();
+  for (const n of names) {
+    const base = n.trim().replace(/^(central|(north|south)?(east|west)?(ern)?)\s+/i, "").replace(/\s+\d+$/, "");
+    if (base) counts.set(base, (counts.get(base) ?? 0) + 1);
+  }
+  const [base, count] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? ["", 0];
+  return count > 1 && count > names.length / 2 ? base : "";
+}
+
 // A new name that sounds like the ones on the map: each letter is one that follows the two before it in those names, as
 // in Azgaar's generator, which does it with syllables. With too few names to learn from, it's one of the styles above.
 export function nameLike(names, rand) {

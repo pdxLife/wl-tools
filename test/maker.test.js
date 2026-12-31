@@ -9,7 +9,7 @@ import { bendTo, connectionLines, linkName, measure, nextTo, placeBoxes, placeWo
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, patches, random } from "../maker/grid.js";
 import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
 import { settingsFor, snapshot } from "../maker/fantasy.js";
-import { STYLE_COUNT, nameLike, namer } from "../maker/names.js";
+import { STYLE_COUNT, nameLike, namer, sharedName } from "../maker/names.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import * as data from "../maker/borders.js";
 import { parseWorld, readWorld as fromData } from "../maker/azgaar.js";
@@ -421,6 +421,16 @@ test("a random name sounds like the map's own names, and is new", () => {
     assert.ok([...made.toLowerCase()].slice(0, -1).every((c, i) => pairs.has(c + made[i + 1])), made);
   }
   assert.match(nameLike(["Bonus 1"], rand), /^[A-Z][a-z]+$/);
+});
+
+test("a bonus can take the name most of its territories share", () => {
+  assert.equal(sharedName(["Northern Wuthgolt", "Southern Wuthgolt"]), "Wuthgolt");
+  assert.equal(sharedName(["Northwestern Kreinlein 2", "Kreinlein", "Nir'zhar"]), "Kreinlein");
+  assert.equal(sharedName(["North Dakota", "South Dakota"]), "Dakota");
+  assert.equal(sharedName(["Northern Wuthgolt", "Drungolt"]), "");
+  assert.equal(sharedName(["Northern Wuthgolt", "Southern Wuthgolt", "Drungolt", "Kosilein"]), "");
+  assert.equal(sharedName(["Northern Wuthgolt"]), "");
+  assert.equal(sharedName(["Northern", "Westeros", "", ""]), "");
 });
 
 test("a fantasy map keeps each territory in one piece, unless it has islands", () => {

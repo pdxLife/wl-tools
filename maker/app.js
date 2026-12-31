@@ -5,7 +5,7 @@ import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fil
 import { generate, mostTerritories } from "./generate.js";
 import { letter } from "./lettering.js";
 import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
-import { nameLike } from "./names.js";
+import { nameLike, sharedName } from "./names.js";
 import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
 import { chosenWorld, forgetWorld, setupFantasy } from "./fantasy.js";
@@ -396,9 +396,14 @@ function renderLinks() {
 }
 
 function ownName(b) {
+  const [largest] = [...b.ids].sort((x, y) => shape.area.get(y) - shape.area.get(x));
+  const free = (name) => linkName(name) && P.bonuses.every((x) => linkName(x.name) !== linkName(name));
+  const shared = sharedName(b.ids.map((id) => P.names[id] ?? ""));
+  if (free(shared)) return shared;
+  if (linkName(shared) && linkName(shared) === linkName(b.name)) return "";
   if (b.ids.length !== 1 && !/^(Bonus \d+)?$/.test(b.name)) return "";
-  const [id] = [...b.ids].sort((x, y) => shape.area.get(y) - shape.area.get(x)), name = P.names[id]?.trim() ?? "";
-  return linkName(name) && P.bonuses.every((x) => linkName(x.name) !== linkName(name)) ? name : "";
+  const name = P.names[largest]?.trim() ?? "";
+  return free(name) ? name : "";
 }
 
 function renderBonuses() {
@@ -430,13 +435,13 @@ function renderBonuses() {
     sub.replaceChildren(`${b.ids.length} ${b.ids.length === 1 ? "territory" : "territories"}`);
     const random = html("button", { type: "button", className: "link-btn", textContent: "Random name", title: "A made-up name that sounds like the others on this map" });
     random.dataset.random = 1;
-    sub.append(" · ", random);
     const own = ownName(b);
     if (own) {
-      const take = html("button", { type: "button", className: "link-btn", textContent: `Use “${own}”`, title: "Name it after its territory, or its largest one" });
+      const take = html("button", { type: "button", className: "link-btn", textContent: `Use “${own}”`, title: "Name it after its territories" });
       take.dataset.own = own;
       sub.append(" · ", take);
     }
+    sub.append(" · ", random);
     if (b.value !== wanted) {
       const use = html("button", { type: "button", className: "link-btn", textContent: `Use suggested +${wanted}` });
       use.dataset.use = 1;
