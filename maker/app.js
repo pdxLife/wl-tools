@@ -1085,6 +1085,7 @@ async function open(project, image) {
   redos = [];
   activeBonus = null;
   $("start").hidden = $("lede").hidden = true;
+  $("showStart").hidden = false;
   $("editor").hidden = false;
   $("saved").textContent = "Saved in this browser.";
   showGenerator();
@@ -1107,24 +1108,30 @@ async function renderProjects() {
     go.onclick = () => openSaved(r.id);
     const remove = html("button", { type: "button", className: "icon-btn", textContent: "×", title: "Delete" });
     remove.setAttribute("aria-label", `Delete ${name}`);
-    remove.onclick = async () => {
-      const record = await loadProject(r.id);
-      if (P?.id === r.id) {
-        clearTimeout(save.timer);
-        save.timer = null;
-        P = null;
-        showStart();
-      }
-      await deleteProject(r.id);
-      renderProjects();
-      toast(`Deleted ${name}.`, async () => {
-        await restoreProject(record);
-        renderProjects();
-      });
-    };
+    remove.onclick = () => deleteMap(r.id, name);
     return html("li", {}, go, html("span", { className: "small", textContent: P?.id === r.id ? "open now" : new Date(r.updated).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) }), remove);
   }));
   if (!list.length) $("projects").replaceChildren(html("li", { className: "muted", textContent: "None yet." }));
+}
+
+async function deleteMap(id, name) {
+  const current = P?.id === id ? { project: P, image: picture } : null;
+  if (current) {
+    await saveNow();
+    P = null;
+    showStart();
+  }
+  const record = await loadProject(id).catch(() => null);
+  await deleteProject(id);
+  renderProjects();
+  toast(`Deleted ${name}.`, async () => {
+    if (record) await restoreProject(record);
+    if (current) {
+      await open(current.project, current.image);
+      if (!record) save();
+    }
+    renderProjects();
+  });
 }
 
 async function openSaved(id) {
@@ -1153,6 +1160,7 @@ function toast(text, undo) {
 
 function showStart() {
   $("start").hidden = $("lede").hidden = false;
+  $("showStart").hidden = true;
   $("editor").hidden = !P;
   $("newName").focus();
   window.scrollTo({ top: 0 });
@@ -1244,6 +1252,7 @@ function sayNoPass(made) {
 
 function setupProjects() {
   $("showStart").onclick = showStart;
+  $("deleteMap").onclick = () => deleteMap(P.id, P.name.trim() || "Unnamed map");
   setupPicker();
   setupFantasy(toast);
   setupConvert(toast, readPicture);
