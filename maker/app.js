@@ -1,6 +1,6 @@
 import { bonusColor, suggestGroups, suggestValue } from "./bonuses.js";
 import { check } from "./checks.js";
-import { BOX, connectionLines, inkOn, measure, nameOf, nextTo, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
+import { BOX, connectionLines, inkOn, linkKey, measure, nameOf, nextTo, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, random, replaceAll } from "./grid.js";
 import { generate, mostTerritories } from "./generate.js";
 import { letter } from "./lettering.js";
@@ -22,7 +22,7 @@ const STEPS = {
   },
   connections: {
     tip: "Territories that touch are connected already. Add the connections over water or wasteland: they're drawn as yellow lines, so players can see them.",
-    tools: [["link", "Connect", "Click two territories to connect them. Click the same two again to remove the connection."]],
+    tools: [["link", "Connect", "Click two territories to connect them. Click the same two again to remove the connection. Click a line to change its shape."]],
   },
   bonuses: {
     tip: "A bonus pays income to whoever holds all its territories. Bonuses of 3 to 7 territories work best, in different sizes. A usual income is the number of territories minus 1.",
@@ -71,6 +71,8 @@ function dropMissing() {
   const there = new Set(P.grid.cells);
   for (const id of Object.keys(P.names)) if (!there.has(Number(id))) delete P.names[id];
   P.links = P.links.filter((l) => l.every((id) => there.has(id)));
+  const keys = new Set(P.links.map(([a, b]) => linkKey(a, b)));
+  for (const key of Object.keys(P.bends)) if (!keys.has(key)) delete P.bends[key];
   for (const b of P.bonuses) b.ids = b.ids.filter((id) => there.has(id));
 }
 
@@ -180,7 +182,7 @@ function drawAll() {
   }
 
   $("links").textContent = "";
-  for (const { ends: [x1, y1, x2, y2], pass } of connectionLines(P, shape)) el("line", { x1, y1, x2, y2, class: pass ? "link pass" : "link" }, $("links"));
+  for (const { points, pass } of connectionLines(P, shape)) el("polyline", { points: points.join(" "), class: pass ? "link pass" : "link" }, $("links"));
 
   $("labels").textContent = "";
   for (const [id, c] of shape.spots) {
@@ -307,7 +309,33 @@ function renderNames() {
   $("nameHelp").textContent = shape.ids.length ? "Press Enter to go to the next one." : "Territories appear here once you've made some.";
 }
 
+const bendNames = ([x1, y1, x2, y2]) => {
+  const flat = Math.abs(x2 - x1) >= Math.abs(y2 - y1), first = flat ? x2 > x1 : y2 < y1;
+  const [one, other] = flat ? ["Round, up", "Round, down"] : ["Round, left", "Round, right"];
+  return [[0, "Straight"], [1, first ? one : other], [-1, first ? other : one]];
+};
+const setBend = (a, b, bend) => change(() => (P.bends = { ...P.bends, [linkKey(a, b)]: bend }));
+
+function nextShape(p) {
+  const reach = (8 * view.w) / $("map").clientWidth;
+  const off = ({ points }) => Math.min(...points.slice(1).map(([x2, y2], i) => {
+    const [x1, y1] = points[i], dx = x2 - x1, dy = y2 - y1;
+    const t = Math.min(1, Math.max(0, ((p[0] - x1) * dx + (p[1] - y1) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(p[0] - x1 - t * dx, p[1] - y1 - t * dy);
+  }));
+  const [near] = connectionLines(P, shape).map((l) => ({ ...l, off: off(l) })).filter((l) => l.off <= reach).sort((a, b) => a.off - b.off);
+  if (!near) return false;
+  const { a, b, ends, bend } = near, shapes = bendNames(ends);
+  const [next, name] = shapes[(shapes.findIndex(([v]) => v === bend) + 1) % 3];
+  setBend(a, b, next);
+  hint(`${nameOf(P, a)} – ${nameOf(P, b)}: ${name.toLowerCase()}. Click again for the next shape.`);
+  return true;
+}
+
 function renderLinks() {
+  const lines = new Map(connectionLines(P, shape).map((l) => [linkKey(l.a, l.b), l]));
+  const kinds = new Set([...lines.values()].map((l) => l.bend !== 0));
+  $("allLines").value = kinds.size > 1 ? "" : (kinds.size ? kinds.has(true) : P.curved) ? "round" : "straight";
   $("linkCount").textContent = P.links.length || "";
   $("linkList").replaceChildren(...P.links.map(([a, b]) => {
     const remove = html("button", { type: "button", className: "icon-btn", textContent: "×", title: "Remove" });
@@ -315,7 +343,12 @@ function renderLinks() {
     remove.onclick = () => change(() => (P.links = P.links.filter((l) => !(l[0] === a && l[1] === b))));
     const show = html("button", { type: "button", className: "link-btn text", textContent: `${nameOf(P, a)} – ${nameOf(P, b)}` });
     show.onclick = () => light([a, b]);
-    return html("li", {}, show, remove);
+    const { ends, bend } = lines.get(linkKey(a, b));
+    const look = html("select", {}, ...bendNames(ends).map(([value, textContent]) => html("option", { value, textContent })));
+    look.value = bend;
+    look.setAttribute("aria-label", `Line between ${nameOf(P, a)} and ${nameOf(P, b)}`);
+    look.onchange = () => setBend(a, b, Number(look.value));
+    return html("li", {}, show, look, remove);
   }));
   if (!P.links.length) $("linkList").replaceChildren(html("li", { className: "muted", textContent: "None yet." }));
 }
@@ -499,6 +532,7 @@ function click(p, target) {
   }
   if (tool === "look") return light([]);
   if (tool === "bonus") return clickBonus(id, target);
+  if (tool === "link" && !first && !isTerritory(id) && nextShape(p)) return;
   if (!isTerritory(id)) {
     selected = first = null;
     drawAll();
@@ -650,6 +684,7 @@ function fillWith(made) {
   P.nextId = Math.max(P.nextId, first + made.count + 1);
   P.names = Object.fromEntries(Object.entries(made.names).map(([id, name]) => [Number(id) + first, name]));
   P.links = made.links.map((l) => l.map((id) => id + first));
+  P.bends = {};
   P.name ||= made.title;
   P.titleAt = null;
   P.bonuses = [];
@@ -701,6 +736,10 @@ function setupPanels() {
   });
   $("undo").onclick = () => travel(undos, redos, true);
   $("redo").onclick = () => travel(redos, undos, false);
+  $("allLines").onchange = () => change(() => {
+    P.curved = $("allLines").value === "round";
+    P.bends = {};
+  });
   $("zoomIn").onclick = () => zoom(1.5);
   $("zoomOut").onclick = () => zoom(1 / 1.5);
   $("zoomReset").onclick = fit;

@@ -254,6 +254,34 @@ test("names and boxes keep clear of territories, each other and connection lines
   all.forEach((a, k) => all.slice(k + 1).forEach((b) => assert.ok(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h)));
 });
 
+test("connection lines can be round, all of them or one by one", () => {
+  const p = newProject({ width: 600, height: 400 });
+  rect(p.grid, 5, 45, 30, 55, 1);
+  rect(p.grid, 100, 45, 125, 55, 2);
+  rect(p.grid, 55, 35, 70, 51, 3);
+  p.links = [[1, 2]];
+  const line = () => connectionLines(p, measure(p))[0];
+  assert.equal(line().points.length, 2);
+  assert.ok(codes(p).includes("hidden-line"));
+
+  p.curved = true;
+  const [, y1, , y2] = line().ends, low = Math.max(...line().points.map((q) => q[1]));
+  assert.ok(low > Math.max(y1, y2) + 20, "bends down, away from the territory in between");
+  assert.ok(!codes(p).includes("hidden-line"));
+
+  p.bends = { "1-2": 1 };
+  assert.ok(Math.min(...line().points.map((q) => q[1])) < Math.min(y1, y2) - 20);
+  assert.deepEqual([line().points[0], line().points.at(-1)].flat(), line().ends);
+  const { svg } = outputs(p);
+  assert.match(svg, /<path d="M[\d. ]+(L[\d. ]+){8,}" fill="none" stroke="#e0b800"/);
+
+  const again = parse(JSON.parse(JSON.stringify(serialize(p))));
+  assert.deepEqual([again.curved, again.bends], [true, { "1-2": 1 }]);
+  const { curved, bends, ...old } = serialize(p);
+  assert.deepEqual([parse(old).curved, parse(old).bends], [false, {}]);
+  assert.deepEqual(parse({ ...old, bends: { "1-2": 7, "1-9": 1 } }).bends, {});
+});
+
 test("the details file uses the API's commands, with bonuses made before they're filled", () => {
   const p = finished();
   const { shape } = outputs(p);

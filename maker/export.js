@@ -5,7 +5,7 @@ import { pathOf, trace } from "./trace.js";
 
 export const BOX = 16;
 export const LINE = "#e0b800", PASS_WIDTH = 5;
-const TITLE_SIZE = 34, NAME_SIZE = 13, NAME_REACH = 50;
+const TITLE_SIZE = 34, NAME_SIZE = 13, NAME_REACH = 50, ARCH = 0.22;
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const xml = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -23,11 +23,43 @@ export function measure(project) {
 
 export const nextTo = (project, shape) => neighbours(shape.ids, shape.touching, project.links);
 
+export const linkKey = (a, b) => `${Math.min(a, b)}-${Math.max(a, b)}`;
+
+function arch([x1, y1], [x2, y2], bend, [width, height]) {
+  if (!bend) return [[x1, y1], [x2, y2]];
+  const n = Math.min(40, Math.max(8, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 6)));
+  const inside = (v, max) => r1(Math.min(max - 2, Math.max(2, v)));
+  return Array.from({ length: n + 1 }, (_, k) => {
+    if (k === 0) return [x1, y1];
+    if (k === n) return [x2, y2];
+    const t = k / n, off = 4 * t * (1 - t) * ARCH * bend;
+    return [inside(x1 + (x2 - x1) * t + (y2 - y1) * off, width), inside(y1 + (y2 - y1) * t - (x2 - x1) * off, height)];
+  });
+}
+
+export const cellsUnder = (project, points) => [...lineCells(project.grid, points.map((p) => p.map((v) => v / CELL)))];
+
+export const hiddenCells = (project, points, a, b) => cellsUnder(project, points).filter((i) => {
+  const v = project.grid.cells[i];
+  return isTerritory(v) && v !== a && v !== b;
+}).length;
+
+// Bends to the side where less of the line is hidden under other territories, else away from the middle of the map.
+function freeSide(project, from, to, a, b) {
+  const [width, height] = project.size;
+  const score = (bend) => {
+    const points = arch(from, to, bend, project.size), [x, y] = points[points.length >> 1];
+    return hiddenCells(project, points, a, b) * 1e4 - Math.hypot(x - width / 2, y - height / 2);
+  };
+  return score(-1) < score(1) ? -1 : 1;
+}
+
 export function connectionLines(project, shape) {
   return project.links.filter(([a, b]) => shape.outlines.has(a) && shape.outlines.has(b)).map(([a, b]) => {
     const { from, to } = nearest(shape.outlines.get(a).flat(), shape.outlines.get(b).flat());
-    const pass = [...lineCells(project.grid, [from, to].map((p) => p.map((v) => v / CELL)))].some((i) => project.grid.cells[i] === WASTE);
-    return { a, b, ends: [...from, ...to], pass };
+    const pass = cellsUnder(project, [from, to]).some((i) => project.grid.cells[i] === WASTE);
+    const bend = project.bends[linkKey(a, b)] ?? (project.curved ? freeSide(project, from, to, a, b) : 0);
+    return { a, b, ends: [...from, ...to], pass, bend, points: arch(from, to, bend, project.size) };
   });
 }
 
@@ -36,11 +68,11 @@ const overlaps = (a, b, gap = 0) => a.x < b.x + b.w + gap && b.x < a.x + a.w + g
 const distance = (a, b) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
 
 function linePoints(project, shape) {
-  return connectionLines(project, shape).flatMap(({ ends: [x1, y1, x2, y2], pass }) => {
-    const w = pass ? PASS_WIDTH : 0;
+  return connectionLines(project, shape).flatMap(({ points, pass }) => points.slice(1).flatMap(([x2, y2], i) => {
+    const [x1, y1] = points[i], w = pass ? PASS_WIDTH : 0;
     const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 4));
     return Array.from({ length: n + 1 }, (_, k) => ({ x: x1 + ((x2 - x1) * k) / n - w / 2, y: y1 + ((y2 - y1) * k) / n - w / 2, w, h: w }));
-  });
+  }));
 }
 
 function spiral(x, y, step, reach, fits) {
@@ -180,8 +212,8 @@ export function toSvg(project, shape, boxes, words) {
   for (const [value, color] of [[LAND, project.land], [WASTE, project.waste]]) {
     if (shape.outlines.has(value)) out.push(`<path d="${pathOf(shape.outlines.get(value))}" fill="${color}" fill-rule="evenodd"/>`);
   }
-  for (const { ends: [x1, y1, x2, y2], pass } of connectionLines(project, shape)) {
-    out.push(`<path d="M${x1} ${y1}L${x2} ${y2}" fill="none" stroke="${LINE}" stroke-width="${pass ? PASS_WIDTH : 2}" stroke-linejoin="round"/>`);
+  for (const { points, pass } of connectionLines(project, shape)) {
+    out.push(`<path d="M${points.map((p) => p.join(" ")).join("L")}" fill="none" stroke="${LINE}" stroke-width="${pass ? PASS_WIDTH : 2}" stroke-linejoin="round"/>`);
   }
   for (const w of words) out.push(`<path d="${pathOf(shift(w.rings, w.x, w.y))}" fill="${w.ink}" fill-rule="evenodd"/>`);
   for (const id of shape.ids) {

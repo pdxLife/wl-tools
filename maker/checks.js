@@ -1,5 +1,5 @@
-import { BOX, connectionLines, linkName, nextTo, onTerritory } from "./export.js";
-import { CELL, isTerritory, lineCells, patches } from "./grid.js";
+import { BOX, connectionLines, hiddenCells, linkName, nextTo, onTerritory } from "./export.js";
+import { isTerritory, patches } from "./grid.js";
 
 // 98% of the territories on the 81 published maps in planner/maps/ have at least this much room around their centre.
 export const ROOM = 7;
@@ -92,10 +92,9 @@ export function check(project, shape, { boxes, words, bytes }) {
 
   const { cells, w } = project.grid;
   const long = new Set(), hidden = new Set();
-  for (const { a, b, ends: [x1, y1, x2, y2] } of connectionLines(project, shape)) {
+  for (const { a, b, points, ends: [x1, y1, x2, y2] } of connectionLines(project, shape)) {
     if (Math.hypot(x1 - x2, y1 - y2) > width / 4) long.add(a).add(b);
-    const under = [...lineCells(project.grid, [[x1 / CELL, y1 / CELL], [x2 / CELL, y2 / CELL]])].filter((i) => isTerritory(cells[i]) && cells[i] !== a && cells[i] !== b);
-    if (under.length > 2) hidden.add(a).add(b);
+    if (hiddenCells(project, points, a, b) > 2) hidden.add(a).add(b);
   }
   if (long.size) advice("long", "connections", "Some connections span over a quarter of the map. Shorter ones are easier to follow.", [...long]);
   if (hidden.size) rule("hidden-line", "connections", "A connection line passes under another territory, so players can't see it.", [...hidden]);

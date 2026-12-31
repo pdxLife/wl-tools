@@ -1,4 +1,5 @@
 import { LAND, SEA, createGrid, decode, encode, isTerritory } from "./grid.js";
+import { linkKey } from "./export.js";
 import { LAKE } from "./world.js";
 
 const FORMAT = "wl-tools-map-project";
@@ -7,7 +8,7 @@ export const LIMITS = { width: [200, 3500], height: [200, 2500] };
 export function newProject({ name = "", width = 1200, height = 900 } = {}) {
   return {
     id: crypto.randomUUID(), name, size: [width, height], grid: createGrid(width, height), nextId: 1,
-    names: {}, bonuses: [], links: [], sea: "#a9c7e0", land: "#8d9486", waste: "#6f5b45",
+    names: {}, bonuses: [], links: [], curved: false, bends: {}, sea: "#a9c7e0", land: "#8d9486", waste: "#6f5b45",
     showTitle: true, titleAt: null, showNames: true, exported: false, fit: null, world: null,
   };
 }
@@ -57,12 +58,13 @@ export function parse(data) {
     return { id: b.id, name: text(b.name, "a bonus name is wrong"), value, auto: b.auto === true, color: color(b.color), ids, box: spot(b.box), nameAt: spot(b.nameAt) };
   });
   const links = data.links.filter((l) => Array.isArray(l) && l.length === 2 && l.every((id) => isId(id) && present.has(id)) && l[0] !== l[1]).map(([a, b]) => [a, b]);
+  const bends = Object.fromEntries(links.map(([a, b]) => linkKey(a, b)).filter((k) => [-1, 0, 1].includes(data.bends?.[k])).map((k) => [k, data.bends[k]]));
   const world = readable(data.world, width, height), fit = recipe(data.fit);
   return {
     id: typeof data.id === "string" && /^[\w-]{1,64}$/.test(data.id) ? data.id : crypto.randomUUID(),
     name: text(data.name, "the map name is wrong"), size: [width, height], grid,
     nextId: Number.isInteger(data.nextId) ? Math.max(top + 1, data.nextId) : top + 1,
-    names, bonuses, links, sea: color(data.sea), land: color(data.land), waste: color(data.waste ?? "#6f5b45"),
+    names, bonuses, links, curved: data.curved === true, bends, sea: color(data.sea), land: color(data.land), waste: color(data.waste ?? "#6f5b45"),
     showTitle: data.showTitle !== false, titleAt: spot(data.titleAt), showNames: data.showNames !== false, exported: data.exported !== false, fit: fit?.mountains && !world ? null : fit, world,
   };
 }
