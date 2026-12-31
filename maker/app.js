@@ -3,6 +3,7 @@ import { check } from "./checks.js";
 import { BOX, bendTo, connectionLines, inkOn, linkKey, linkName, measure, nameOf, nextTo, onOutline, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, random, replaceAll } from "./grid.js";
 import { generate, mostTerritories } from "./generate.js";
+import { addIsland, divideLand, naturalCoast } from "./land.js";
 import { letter } from "./lettering.js";
 import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
 import { nameLike, sharedName } from "./names.js";
@@ -14,12 +15,12 @@ import { fromBorders, fromWorld, listed } from "./world.js";
 const $ = (id) => document.getElementById(id);
 const STEPS = {
   land: {
-    tip: "Draw where the land is. Outline it in one go or paint it, then clean up the coast. Tracing? Add your picture on the right first.",
-    tools: [["outline", "Outline land", "Draw around an area and let go: everything inside becomes land."], ["outlineSea", "Outline sea", "Draw around an area and let go: everything inside becomes sea."], ["paintLand", "Paint land", "Drag to add land."], ["paintSea", "Paint sea", "Drag to turn land into sea. This also removes territories."], ["fill", "Fill", "Click an enclosed stretch of sea to turn it into land, or unused land to turn it into sea."]],
+    tip: "Draw where the land is. Add islands, outline an area or paint it: the coasts come out natural. Tracing? Add your picture on the right first, and turn off Natural coast.",
+    tools: [["outline", "Outline land", "Draw around an area and let go: everything inside becomes land."], ["outlineSea", "Outline sea", "Draw around an area and let go: everything inside becomes sea."], ["island", "Add island", "Click the sea for a small island, or drag from its middle for a larger one. Undo and try again for another shape."], ["paintLand", "Paint land", "Drag to add land."], ["paintSea", "Paint sea", "Drag to turn land into sea. This also removes territories."], ["fill", "Fill", "Click an enclosed stretch of sea to turn it into land, or unused land to turn it into sea."]],
   },
   territories: {
     tip: "Divide the land into territories. Let the tool divide it for you on the right, or draw borders yourself. War.app needs at least 20; competitive maps usually have 80 to 150.",
-    tools: [["border", "Draw border", "Draw a line from edge to edge to cut the land in two. Click unused land to make it one territory."], ["grow", "Extend", "Start in a territory and drag over its neighbours to extend it."], ["new", "Paint new", "Drag over land to paint a new territory."], ["merge", "Merge", "Click a territory, then the one to add to it."], ["unuse", "Paint unused", "Drag to turn territory into unused land."], ["waste", "Paint wasteland", "Drag to make mountains or desert nobody can cross. Leave a gap, or use Connect in step 3, for a pass."], ["select", "Select", "Click a territory to name, split or remove it."]],
+    tools: [["border", "Draw border", "Draw a line from edge to edge to cut the land in two. Click unused land to make it one territory."], ["divideLand", "Divide land", "Click unused land to divide that piece into territories. Undo and click again for a different result."], ["grow", "Extend", "Start in a territory and drag over its neighbours to extend it."], ["new", "Paint new", "Drag over land to paint a new territory."], ["merge", "Merge", "Click a territory, then the one to add to it."], ["unuse", "Paint unused", "Drag to turn territory into unused land."], ["waste", "Paint wasteland", "Drag to make mountains or desert nobody can cross. Leave a gap, or use Connect in step 3, for a pass."], ["select", "Select", "Click a territory to name, split or remove it."]],
   },
   connections: {
     tip: "Territories that touch are connected already. Add the connections over water or wasteland: they're drawn as yellow lines, so players can see them.",
@@ -40,6 +41,7 @@ const STEPS = {
 };
 const BRUSHES = ["paintLand", "paintSea", "grow", "new", "unuse", "waste"];
 const LINES = ["outline", "outlineSea", "border"];
+const COASTS = ["outline", "outlineSea", "paintLand", "paintSea"];
 
 let P = null, picture = null;
 let step = "land", tool = "outline";
@@ -272,7 +274,9 @@ function setTool(name) {
   first = null;
   for (const b of $("tools").children) b.classList.toggle("on", b.dataset.tool === name), b.setAttribute("aria-pressed", b.dataset.tool === name);
   $("brushRow").hidden = !BRUSHES.includes(name);
-  $("frame").classList.toggle("draws", BRUSHES.includes(name) || LINES.includes(name) || name === "fill");
+  $("naturalRow").hidden = !COASTS.includes(name);
+  $("divideNewRow").hidden = name !== "island";
+  $("frame").classList.toggle("draws", BRUSHES.includes(name) || LINES.includes(name) || ["fill", "island", "divideLand"].includes(name));
   $("frame").classList.toggle("placing", name === "bonus");
   $("cursor").setAttribute("r", 0);
   hint();
@@ -523,8 +527,12 @@ const indexAt = ([x, y]) => {
 };
 const valueAt = (p) => P.grid.cells[indexAt(p)] ?? SEA;
 
+const chance = () => random(Math.random() * 2 ** 32);
+const roughen = (from) => COASTS.includes(tool) && $("natural").checked && naturalCoast(P.grid, from, chance());
+
 let action = null;
 function startStroke(p) {
+  if (tool === "island") return (action = { kind: "island", points: [p] });
   if (BRUSHES.includes(tool)) {
     let value = { paintLand: LAND, paintSea: SEA, unuse: LAND, waste: WASTE }[tool], allowed = (v) => v !== SEA;
     if (tool === "paintLand") allowed = (v) => v === SEA;
@@ -535,8 +543,9 @@ function startStroke(p) {
     }
     if (tool === "grow" || tool === "new") allowed = (v) => v !== SEA;
     begin(true);
+    const from = P.grid.cells.slice();
     if (tool === "new") value = newId();
-    action = { kind: "brush", value, allowed, last: toCell(p) };
+    action = { kind: "brush", value, allowed, from, last: toCell(p) };
     brush(p);
   } else action = { kind: "line", points: [p] };
 }
@@ -555,10 +564,12 @@ function brush(p) {
 }
 
 function endStroke() {
-  const { kind, points } = action;
+  const { kind, points, from } = action;
   action = null;
   $("stroke").setAttribute("d", "");
+  if (kind === "island") return endIsland(points);
   if (kind === "brush") {
+    roughen(from);
     absorbSpecks(P.grid);
     return commit();
   }
@@ -566,11 +577,27 @@ function endStroke() {
   if (points.length < 3) return;
   change(() => {
     const inside = rasterize([points], P.grid.w, P.grid.h, CELL);
-    const { cells } = P.grid;
+    const { cells } = P.grid, before = cells.slice();
     const land = tool === "outline";
     for (let i = 0; i < cells.length; i++) if (inside[i] && (!land || cells[i] === SEA)) cells[i] = land ? LAND : SEA;
+    roughen(before);
     absorbSpecks(P.grid);
   }, { cells: true });
+}
+
+const reachOf = ([a, b]) => (b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0);
+
+function endIsland(points) {
+  $("cursor").setAttribute("r", 0);
+  if (valueAt(points[0]) !== SEA) return hint("Start in the sea. To add to land that's there, use Paint land.", true);
+  const drawn = reachOf([points[0], points.at(-1)]), rand = chance();
+  const radius = drawn > 8 ? drawn : Math.min(...P.size) * (0.045 + 0.035 * rand());
+  let made = [];
+  change(() => {
+    made = addIsland(P.grid, toCell(points[0]), radius / CELL, rand);
+    if (made.length && $("divideNew").checked) divideLand(P.grid, made[0], newId, rand);
+  }, { cells: true });
+  if (!made.length) hint("There's no room for an island here. Start further from land and from the edge.", true);
 }
 
 function endBorder(points) {
@@ -592,6 +619,10 @@ function click(p, target) {
     const i = indexAt(p);
     if (isTerritory(id)) return hint("This is a territory already. Use Paint sea to remove it.", true);
     return change(() => fill(P.grid, i, id === SEA ? LAND : SEA), { cells: true });
+  }
+  if (tool === "divideLand") {
+    if (id !== LAND) return hint(isTerritory(id) ? "This is a territory already. To split it, use Select." : "There's no unused land here. Draw some in step 1.", true);
+    return change(() => divideLand(P.grid, indexAt(p), newId, chance()), { cells: true });
   }
   if (tool === "look") return light([]);
   if (tool === "bonus") return clickBonus(id, target);
@@ -676,7 +707,7 @@ function setupPointer() {
       return;
     }
     if (e.button !== 0) return;
-    if (BRUSHES.includes(tool) || LINES.includes(tool)) return startStroke(p);
+    if (BRUSHES.includes(tool) || LINES.includes(tool) || tool === "island") return startStroke(p);
     const piece = tool === "bonus" && e.target.closest(".bonus-box, .word");
     press = { x: e.clientX, y: e.clientY, p, target: e.target };
     if (e.target.dataset.part) drag = { part: e.target.dataset.part, moved: false };
@@ -688,6 +719,12 @@ function setupPointer() {
     if (action?.kind === "brush") {
       for (const c of e.getCoalescedEvents?.() ?? []) brush(toMap(c));
       return brush(p);
+    }
+    if (action?.kind === "island") {
+      action.points[1] = p;
+      const [[cx, cy]] = action.points;
+      for (const [k, v] of Object.entries({ cx, cy, r: reachOf(action.points) })) $("cursor").setAttribute(k, v);
+      return;
     }
     if (action) {
       const last = action.points.at(-1);

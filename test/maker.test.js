@@ -10,6 +10,7 @@ import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, census, centres, creat
 import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
 import { settingsFor, snapshot } from "../maker/fantasy.js";
 import { STYLE_COUNT, nameLike, namer, sharedName } from "../maker/names.js";
+import { addIsland, divideLand, naturalCoast } from "../maker/land.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import * as data from "../maker/borders.js";
 import { parseWorld, readWorld as fromData } from "../maker/azgaar.js";
@@ -108,6 +109,70 @@ test("divide makes the asked number of territories, each in one piece and of sim
   assert.equal(area(p.grid, LAND).length, 0);
   const sorted = [...sizes.values()].sort((a, b) => a - b);
   assert.ok(sorted.at(-1) / sorted[20] < 3);
+});
+
+const pieces = (grid, value) => patches(grid, (v) => v === value).list.map((p) => p.cells.length);
+
+test("painted land gets a natural coast, in one piece and about as large", () => {
+  for (let seed = 1; seed <= 25; seed++) for (const radius of [8, 25]) {
+    const grid = createGrid(800, 600), before = grid.cells.slice();
+    paint(grid, [[120, 150], [200, 120], [280, 170]], radius, LAND);
+    const drawn = grid.cells.slice(), size = area(grid, LAND).length;
+    naturalCoast(grid, before, random(seed));
+    assert.equal(pieces(grid, LAND).length, 1, `seed ${seed}, radius ${radius}`);
+    assert.equal(pieces(grid, SEA).length, 1);
+    const now = area(grid, LAND).length;
+    assert.ok(now > size * 0.65 && now < size * 1.45, `${size} became ${now}`);
+    assert.ok(drawn.reduce((n, v, i) => n + (v !== grid.cells[i]), 0) > size * 0.08, "the coast isn't smooth");
+  }
+});
+
+test("a natural coast leaves territories alone, and painted sea stays inside what was painted", () => {
+  const grid = createGrid(800, 600);
+  rect(grid, 100, 100, 200, 200, 7);
+  let before = grid.cells.slice();
+  paint(grid, [[200, 150], [260, 150]], 20, LAND, (v) => v === SEA);
+  naturalCoast(grid, before, random(3));
+  assert.equal(area(grid, 7).length, 10000);
+  assert.equal(pieces({ ...grid, cells: grid.cells.map((v) => (v ? 1 : 0)) }, 1).length, 1, "the new land joins the old");
+  before = grid.cells.slice();
+  paint(grid, [[100, 150], [140, 150]], 15, SEA);
+  const painted = grid.cells.slice();
+  naturalCoast(grid, before, random(4));
+  assert.ok(area(grid, SEA).length < area({ cells: painted }, SEA).length);
+  assert.ok(grid.cells.every((v, i) => v === before[i] || (v === SEA && painted[i] === SEA)));
+});
+
+test("an island has the size asked for, in one piece, apart from other land and the edge", () => {
+  for (let seed = 1; seed <= 25; seed++) for (const radius of [16, 60]) {
+    const grid = createGrid(800, 600);
+    rect(grid, 0, 0, 120, 300, 7);
+    const made = addIsland(grid, [190, 150], radius, random(seed));
+    assert.equal(pieces(grid, LAND).length, 1);
+    assert.equal(made.length, area(grid, LAND).length);
+    assert.equal(area(grid, 7).length, 36000);
+    assert.ok(made.every((i) => i % grid.w >= 123 && i % grid.w < 396));
+    const share = made.length / (Math.PI * radius * radius);
+    assert.ok(share > 0.6 && share < 1.2, `radius ${radius}, seed ${seed}: ${share}`);
+  }
+  for (let seed = 1; seed <= 25; seed++) {
+    const grid = createGrid(800, 600), made = addIsland(grid, [2, 2], 40, random(seed));
+    assert.ok(made.length > Math.PI * 1600 * 0.75, "a corner has room for a whole island");
+    const edge = (at) => made.filter((i) => at(i) === 4).length;
+    assert.ok(Math.max(edge((i) => i % grid.w), edge((i) => Math.floor(i / grid.w))) < 25, "no straight coast along the edge");
+  }
+  assert.deepEqual(addIsland(createGrid(20, 12), [5, 3], 3, random(1)), []);
+});
+
+test("dividing one piece of land leaves the others, in sizes like the map's territories", () => {
+  const grid = createGrid(800, 600);
+  rect(grid, 10, 10, 40, 40, 1);
+  rect(grid, 100, 100, 190, 190, LAND);
+  rect(grid, 300, 100, 330, 130, LAND);
+  const made = divideLand(grid, 150 * grid.w + 150, counter(2), random(1));
+  assert.equal(made.length, 9);
+  assert.equal(area(grid, LAND).length, 900);
+  assert.equal(area(grid, 1).length, 900);
 });
 
 test("a border cuts a territory in two and the larger part keeps its number", () => {

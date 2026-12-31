@@ -223,6 +223,10 @@ unused land (65535). So territories can't overlap, and the ones that touch are f
 both neighbours. A territory's number is never given to another one, because war.app matches the
 details to a new drawing by number.
 
+- **Drawing land** (`maker/land.js`): what's painted or outlined gets bays and headlands when it's let go, unless **Natural
+  coast** is off. New sea stays inside what was drawn, so it can't reach untouched territories; very thin strokes stay
+  exact. **Add island** makes a random one, with a strait to land nearby. It stays unused land, or is divided at once into
+  territories about as large as the map's others; **Divide land**, in the Territories step, does that later for one piece.
 - **Generate a map** (`maker/generate.js`) fills the grid with one continent, several, islands or land
   around a sea, then divides it, connects it over water, groups it into bonuses and names it
   (`maker/names.js`). The coast is a rough shape plus noise, cut at the height that gives the wanted
