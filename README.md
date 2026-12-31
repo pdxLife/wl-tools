@@ -247,7 +247,8 @@ details to a new drawing by number.
   [Azgaar's Fantasy Map Generator](https://azgaar.github.io/Fantasy-Map-Generator/) saves under Export, "Export to
   JSON", **Full** (tried with version 1.164.0). Its other files and its `.map` files don't work. The page can't fetch a world itself, since it makes no
   connections. The world is drawn on the grid once, with provinces as regions, then goes through the same steps as real
-  borders, sliders included. Land of no country becomes unused land. High mountains can become wasteland: peaks (height 70 or more, of 100) a few
+  borders, sliders included. Land of no country becomes unused land. A loose part of a territory goes to the neighbour it shares
+  the longest border with, from the same country if there is one, so only islands of its own lie apart (`mendSplits` in `maker/world.js`). High mountains can become wasteland: peaks (height 70 or more, of 100) a few
   steps apart are one range, and small ranges are left out. The project keeps the drawn world, not the file. Azgaar's
   [policy](https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Policy) allows any use of the maps made there.
 - **Wastelands** (`maker/wastes.js`) are mountains and deserts nobody can cross, off until the map's creator

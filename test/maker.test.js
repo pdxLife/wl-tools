@@ -421,6 +421,25 @@ test("a random name sounds like the map's own names, and is new", () => {
   assert.match(nameLike(["Bonus 1"], rand), /^[A-Z][a-z]+$/);
 });
 
+test("a fantasy map keeps each territory in one piece, unless it has islands", () => {
+  const grid = createGrid(600, 400);
+  for (let k = 0; k < 6; k++) rect(grid, 20 + k * 40, 20, 60 + k * 40, 120, k + 1);
+  rect(grid, 230, 90, 250, 110, 1);
+  rect(grid, 20, 150, 40, 170, 2);
+  rect(grid, 40, 150, 70, 170, 5);
+  rect(grid, 150, 150, 170, 170, 3);
+  const world = { width: 600, height: 400, title: "T", countries: ["East", "West"], regions: ["Aa", "Bb", "Cc", "Dd", "Ee", "Ff"].map((name, k) => [name, k < 3 ? 0 : 1]), cells: encode(grid.cells), ranges: encode(new Uint16Array(grid.cells.length)) };
+  const made = fromWorld(world, { territories: 6, evenness: 0 }, random(1));
+  const at = (x, y) => made.cells[y * grid.w + x];
+  assert.equal(made.count, 6);
+  assert.equal(at(240, 100), at(230, 30), "the loose part joins the territory around it");
+  assert.equal(at(30, 160), at(55, 160), "a shared island gets one owner");
+  assert.equal(made.names[at(160, 160)], "Cc", "an island of its own stays");
+  const p = newProject({ width: 600, height: 400 });
+  p.grid.cells = made.cells;
+  assert.ok(!codes(p).includes("pieces"));
+});
+
 test("a project from before generated maps counts as exported", () => {
   const { exported, ...old } = serialize(island());
   assert.equal(exported, false);

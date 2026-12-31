@@ -109,6 +109,27 @@ function tidy(grid, smallest, hole, lakes) {
   }
 }
 
+// Keeps each territory in one piece: a loose part goes to the neighbour it shares the longest border with, from its own
+// country if there is one. Islands that touch no other territory stay.
+function mendSplits(grid, land) {
+  const { cells } = grid;
+  for (let round = 0; round < 12; round++) {
+    const { list } = patches(grid, isTerritory), largest = new Map(), moved = new Set();
+    for (const p of list) if (p.cells.length > (largest.get(p.value)?.cells.length ?? 0)) largest.set(p.value, p);
+    for (const p of list.filter((q) => largest.get(q.value) !== q).sort((a, b) => a.cells.length - b.cells.length)) {
+      if (moved.has(p.value)) continue;
+      const votes = new Map();
+      for (const i of p.cells) eachNear(grid, i, (j) => cells[j] !== p.value && isTerritory(cells[j]) && votes.set(cells[j], (votes.get(cells[j]) ?? 0) + 1));
+      const home = (v) => (land.get(v).country === land.get(p.value).country ? 1 : 0);
+      const [to] = [...votes].sort((a, b) => home(b[0]) - home(a[0]) || b[1] - a[1])[0] ?? [];
+      if (to === undefined) continue;
+      for (const i of p.cells) cells[i] = to;
+      moved.add(to);
+    }
+    if (!moved.size) return;
+  }
+}
+
 const WAYS = ["Eastern", "Southeastern", "Southern", "Southwestern", "Western", "Northwestern", "Northern", "Northeastern"];
 const plain = (group) => (/^((far|central|(north|south|mid)?-?(east|west|north|south)?(ern)?)( |$))+$/i.test(group) ? "" : group);
 const shortName = ({ name }) => ({ "Russia: European part": "European Russia", "Russia: Asian part": "Siberia" })[name] ?? name.replace(/^.*: /, "");
@@ -425,7 +446,7 @@ export function fromWorld({ width, height, countries, regions, cells, ranges, ti
   const homes = countries.map((name) => ({ name }));
   const land = new Map(regions.map(([name, country], k) => [k + 1, { name, country: homes[country] }]));
   const areas = mountains === "land" ? [] : rangeAreas(grid, land, decode(ranges, grid.cells.length), mountains === "pass");
-  return { width, height, ...finish(grid, land, { water, areas, mode: "fitted", territories, limits: limitsFor(evenness) }, rand), title };
+  return { width, height, ...finish(grid, land, { water, areas, mode: "fitted", territories, limits: limitsFor(evenness), mend: true }, rand), title };
 }
 
 function rangeAreas({ cells }, land, marks, pass) {
@@ -439,7 +460,7 @@ function rangeAreas({ cells }, land, marks, pass) {
   return areas.flatMap((a, k) => (most[k] ? [{ ...a, name: `the mountains in ${land.get([...most[k]].sort((p, q) => q[1] - p[1])[0][0]).country.name}` }] : []));
 }
 
-function finish(grid, land, { water, areas, mode, territories, limits, join = false }, rand) {
+function finish(grid, land, { water, areas, mode, territories, limits, join = false, mend = false }, rand) {
   const { cells } = grid;
   const count = cells.reduce((s, v) => s + (isTerritory(v) ? 1 : 0), 0);
   const typical = count / (mode === "fitted" ? territories : land.size);
@@ -455,17 +476,21 @@ function finish(grid, land, { water, areas, mode, territories, limits, join = fa
   }
 
   tidy(grid, mode === "regions" ? 12 : Math.max(12, typical * 0.06), Math.min(400, typical * 0.4), lakes);
+  if (mend) mendSplits(grid, land);
   if (mode === "fitted") joinRegions(grid, land, territories, limits);
   if (mode !== "regions") {
     for (let round = 0; round < 5; round++) {
       if (mode === "fitted") splitLargest(grid, land, territories, rand);
       if (join && !round) joinCountries(grid, land, typical, mode === "fitted" ? territories : Infinity, limits.large);
+      if (mend) mendSplits(grid, land);
       makeRoom(grid, land);
       if (mode !== "fitted" || census(grid).area.size >= territories) break;
     }
     tidy(grid, 12, 12, lakes);
     widenContacts(grid);
+    if (mend) mendSplits(grid, land);
     dropTight(grid);
+    if (mend) mendSplits(grid, land);
   }
   nameParts(grid, land);
 
