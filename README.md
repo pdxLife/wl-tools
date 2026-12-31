@@ -231,7 +231,7 @@ details to a new drawing by number.
   divided at once into territories about as large as the map's others (**Divide into territories**). After an outline
   that's an undo step of its own, only new land is divided, and strips too small for a territory join the one they touch.
   **Divide land**, in the Territories step, divides one piece later.
-- **Generate a map** (`maker/generate.js`) fills the grid with one continent, several, islands or land
+- **A simple random map**, also **Generate a map** in the Land step (`maker/generate.js`), fills the grid with one continent, several, islands or land
   around a sea, then divides it, connects it over water, groups it into bonuses and names it
   (`maker/names.js`). The coast is a rough shape plus noise, cut at the height that gives the wanted
   share of land. Territories too small for their army number join a neighbour and large ones are split,

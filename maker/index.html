@@ -19,7 +19,7 @@
 <main>
   <header class="page-head">
     <div class="title-row"><h1>Map maker</h1><span class="row-actions"><button type="button" class="btn primary" id="showStart" hidden>New map</button><button type="button" class="btn" id="showGuide" aria-controls="guide" aria-expanded="false">Guide</button></span></div>
-    <p class="lede" id="lede">Make a map for War.app without any drawing software. Generate one, start from real countries, a fantasy world or a picture such as a city plan, or draw the land yourself, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
+    <p class="lede" id="lede">Make a map for War.app without any drawing software. Start from a fantasy world, real countries, a picture such as a city plan or a random map, or draw the land yourself, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
   </header>
 
   <section class="card" id="start" hidden>
@@ -29,11 +29,11 @@
         <label class="grow">Map name <input type="text" id="newName" maxlength="80" placeholder="For example, Northern Isles" autocomplete="off"></label>
         <label>Start with
           <select id="newStart">
-            <option value="empty">An empty map or a picture to trace</option>
-            <option value="generated">A generated map</option>
-            <option value="borders">Real borders</option>
             <option value="azgaar">A fantasy world</option>
+            <option value="borders">Real borders</option>
             <option value="picture">A picture to convert</option>
+            <option value="generated">A simple random map</option>
+            <option value="empty">Draw it yourself or trace a picture</option>
           </select>
         </label>
         <label>Size
@@ -401,13 +401,13 @@
     <div>
       <p>Press <b>New map</b>, then pick one under <b>Start with</b>:</p>
       <ul>
-        <li><b>A generated map</b>: the fastest. You get a finished map to change.</li>
+        <li><b>A fantasy world</b>: made-up countries with names. Click the ones you don't want.</li>
         <li><b>Real borders</b>: pick countries on a world map.</li>
-        <li><b>A fantasy world</b>: answer a few questions, then click countries to leave them out.</li>
         <li><b>A picture to convert</b>: for a city plan or a map with clear colours.</li>
-        <li><b>An empty map or a picture to trace</b>: draw everything yourself.</li>
+        <li><b>A simple random map</b>: ready at once, with territories of similar size.</li>
+        <li><b>Draw it yourself or trace a picture</b>: start from an empty map.</li>
       </ul>
-      <p>First map? Generate one with 60 to 100 territories.</p>
+      <p>First map? Make a fantasy world with 60 to 100 territories.</p>
     </div>
   </details>
   <details name="guide" id="guide-picture">
@@ -432,7 +432,7 @@
       <p>Tracing is drawing over a picture, like with tracing paper.<br>
       Use it for a sketch, a photo or an old map.</p>
       <ol>
-        <li>Press <b>New map</b> and keep <b>An empty map or a picture to trace</b>.</li>
+        <li>Press <b>New map</b> and choose <b>Draw it yourself or trace a picture</b>.</li>
         <li>Choose your picture and press <b>Start</b>. The map gets the same proportions.</li>
         <li>Turn off <b>Natural coast</b>, so your lines stay exact.</li>
         <li>Follow the coasts with <b>Outline land</b>.</li>
