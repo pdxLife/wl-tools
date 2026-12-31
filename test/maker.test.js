@@ -7,7 +7,7 @@ import { check } from "../maker/checks.js";
 import { bendTo, connectionLines, linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, patches, random } from "../maker/grid.js";
 import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
-import { STYLE_COUNT, namer } from "../maker/names.js";
+import { STYLE_COUNT, nameLike, namer } from "../maker/names.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import * as data from "../maker/borders.js";
 import { parseWorld, readWorld as fromData } from "../maker/azgaar.js";
@@ -407,6 +407,18 @@ test("made-up names never repeat, whatever their style", () => {
   const names = Array.from({ length: 1000 }, (_, k) => name(k % STYLE_COUNT));
   assert.equal(new Set(names.map((n) => n.toLowerCase())).size, 1000);
   assert.ok(names.every((n) => /^[A-Z][a-z]+$/.test(n) && n !== "Varnholm"));
+});
+
+test("a random name sounds like the map's own names, and is new", () => {
+  const rand = random(5), name = namer(rand), own = Array.from({ length: 60 }, () => name(0));
+  const letters = new Set(own.join("").toLowerCase()), pairs = new Set(own.flatMap((n) => [...n.toLowerCase()].map((c, k, all) => c + (all[k + 1] ?? "."))));
+  for (let k = 0; k < 200; k++) {
+    const made = nameLike([...own, "Bonus 20", `Southwestern ${own[0]}`], rand);
+    assert.match(made, /^[A-Z][a-z]{4,9}$/);
+    assert.ok(!own.includes(made) && [...made.toLowerCase()].every((c) => letters.has(c)));
+    assert.ok([...made.toLowerCase()].slice(0, -1).every((c, i) => pairs.has(c + made[i + 1])), made);
+  }
+  assert.match(nameLike(["Bonus 1"], rand), /^[A-Z][a-z]+$/);
 });
 
 test("a project from before generated maps counts as exported", () => {

@@ -5,6 +5,7 @@ import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fil
 import { generate, mostTerritories } from "./generate.js";
 import { letter } from "./lettering.js";
 import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
+import { nameLike } from "./names.js";
 import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
 import { chosenWorld, forgetWorld, setupFantasy } from "./fantasy.js";
@@ -421,6 +422,9 @@ function renderBonuses() {
     const wanted = suggestValue(b.ids, next);
     const sub = li.querySelector(".sub");
     sub.replaceChildren(`${b.ids.length} ${b.ids.length === 1 ? "territory" : "territories"}`);
+    const random = html("button", { type: "button", className: "link-btn", textContent: "Random name", title: "A made-up name that sounds like the others on this map" });
+    random.dataset.random = 1;
+    sub.append(" · ", random);
     if (b.value !== wanted) {
       const use = html("button", { type: "button", className: "link-btn", textContent: `Use suggested +${wanted}` });
       use.dataset.use = 1;
@@ -891,6 +895,11 @@ function setupPanels() {
     const b = bonusOf(e);
     if (!b) return;
     if (e.target.closest(".icon-btn")) return change(() => (P.bonuses = P.bonuses.filter((x) => x !== b)));
+    if (e.target.dataset.random) {
+      const li = e.target.closest("li");
+      change(() => (b.name = nameLike([...Object.values(P.names), ...P.bonuses.map((x) => x.name)], Math.random)));
+      return li.querySelector("[data-random]").focus({ preventScroll: true });
+    }
     if (e.target.dataset.use) return change(() => (b.auto = true));
     if (!e.target.matches("input")) chooseBonus(b.id);
   });

@@ -23,3 +23,29 @@ export function namer(rand, taken = []) {
     }
   };
 }
+
+const PLAIN = /^(bonus|territory|central|(north|south)?(east|west)?(ern)?)$/i;
+
+// A new name that sounds like the ones on the map: each letter is one that follows the two before it in those names, as
+// in Azgaar's generator, which does it with syllables. With too few names to learn from, it's one of the styles above.
+export function nameLike(names, rand) {
+  const words = [...new Set(names.flatMap((n) => n.toLowerCase().match(/\p{L}{4,}/gu) ?? []))].filter((w) => !PLAIN.test(w));
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const after = new Map();
+  for (const w of words) [...w, "."].forEach((c, k, all) => {
+    const key = `${all[k - 2] ?? "."}${all[k - 1] ?? "."}`;
+    after.set(key, [...(after.get(key) ?? []), c]);
+  });
+  for (let tries = 0; words.length >= 12 && tries < 400; tries++) {
+    let word = "..";
+    while (word.length < 14) {
+      const c = pick(after.get(word.slice(-2)));
+      if (c === ".") break;
+      word += c;
+    }
+    word = word.slice(2);
+    if (word.length < 5 || word.length > 10 || UNFIT.test(word) || words.some((w) => w.startsWith(word) || word.startsWith(w))) continue;
+    return word[0].toUpperCase() + word.slice(1);
+  }
+  return namer(rand, names)(Math.floor(rand() * STYLE_COUNT));
+}
