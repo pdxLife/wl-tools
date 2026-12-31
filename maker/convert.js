@@ -1,11 +1,11 @@
 import { bonusColor } from "./bonuses.js";
 import { CELL, SEA } from "./grid.js";
-import { findAreas, planWorld } from "./picture.js";
+import { colourAt, findAreas, planWorld } from "./picture.js";
 import { fitSize } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
 const TIPS = {
-  water: "Click the water in the picture. Click again for other shades of it. If there's no water, skip this.",
+  water: "Click the water in the picture. Click again for other shades of it. If there's no water, skip this. Too few canals? Raise Similar colours.",
   lines: "Click a street or border line. Click again for other shades.",
   out: "Click an area that shouldn't be in the map, such as a legend. It becomes unused land, or water if nothing else touches it. Click it again to bring it back.",
 };
@@ -118,7 +118,7 @@ function pick(e) {
     return tell();
   }
   const [x, y] = [Math.floor(spot[0] * pixels.width), Math.floor(spot[1] * pixels.height)];
-  const colour = [...pixels.data.slice((y * pixels.width + x) * 4, (y * pixels.width + x) * 4 + 3)];
+  const colour = colourAt({ w: pixels.width, h: pixels.height, data: pixels.data }, x, y, tool === "water" ? 3 : 1);
   (tool === "water" ? water : lines).push(colour);
   renderColours();
   look();

@@ -4,7 +4,7 @@ import { check } from "../maker/checks.js";
 import { measure, nextTo, placeBoxes, placeWords, toSvg } from "../maker/export.js";
 import { suggestValue } from "../maker/bonuses.js";
 import { LAND, SEA, census, decode, isTerritory, patches, random } from "../maker/grid.js";
-import { findAreas, planWorld } from "../maker/picture.js";
+import { colourAt, findAreas, planWorld } from "../maker/picture.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import { fromWorld } from "../maker/world.js";
 
@@ -110,6 +110,31 @@ test("labels and thin bridges over water are water, and islands stay", () => {
 
 const letter = (text, size) => ({ w: text.length * size * 0.6, h: size, rings: [[[0, 0], [text.length * size * 0.6, 0], [text.length * size * 0.6, size], [0, size]]] });
 
+test("a dull, broken canal in a poor scan still divides the land, and dull specks don't", () => {
+  const p = plan(600, 400, BLUE), DULL = [150, 172, 178];
+  p.rect(60, 60, 540, 340, STONE);
+  for (let y = 60; y < 340; y += 26) p.rect(297, y, 303, y + 20, DULL);
+  p.rect(120, 120, 126, 128, DULL);
+  const found = findAreas(p, { shows: "land", water: [BLUE] });
+  assert.equal(found.count, 2);
+  assert.notEqual(at(found, 200, 200), at(found, 400, 200));
+  assert.equal(at(found, 122, 124), at(found, 200, 200));
+});
+
+test("a canal closed off by bridges stays water on the map", () => {
+  const p = plan(1000, 800, BLUE);
+  p.rect(60, 60, 940, 740, STONE);
+  p.rect(300, 390, 700, 420, BLUE);
+  const { made } = mapOf(planWorld(findAreas(p, { shows: "land", water: [BLUE] })), { territories: 20 });
+  assert.equal(at({ w: 500, cells: made.cells }, 500, 405), SEA);
+});
+
+test("a click beside a speck takes the colour around it", () => {
+  const p = plan(40, 40, BLUE);
+  p.rect(20, 20, 22, 22, BLACK);
+  assert.deepEqual(colourAt(p, 20, 20, 3), BLUE);
+});
+
 function mapOf(world, options, seed = 4) {
   const made = fromWorld(world, options, random(seed));
   const p = newProject({ name: "Plan", width: made.width, height: made.height });
@@ -144,7 +169,7 @@ test("areas left out become sea on their own and unused land beside others, and 
   const legend = findAreas(canals(30), { shows: "land", water: [BLUE] });
   const alone = planWorld(legend, new Set([at(legend, 100, 200)]));
   assert.equal(at({ ...legend, cells: decode(alone.cells, legend.cells.length) }, 100, 200), SEA);
-  const found = findAreas(canals(10), { shows: "land", water: [BLUE] });
+  const found = findAreas(canals(10), { shows: "land", water: [BLUE], narrow: 12 });
   const world = planWorld(found, new Set([at(found, 100, 200)]));
   assert.equal(world.regions.length, 1);
   const { made } = mapOf(world, { territories: 20 });

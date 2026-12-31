@@ -262,7 +262,8 @@ details to a new drawing by number.
   [policy](https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Policy) allows any use of the maps made there.
 - **A picture to convert** (`maker/convert.js`, `maker/picture.js`), such as a city plan, is read by its colours. People say what it
   shows (districts in different colours, blocks between streets or borders, or only land and water), and click the
-  water and, for blocks, a street or border. Colours are compared by how different they look (CIELAB). Labels, specks and
+  water and, for blocks, a street or border. Colours are compared by how different they look (CIELAB); for water, mostly by hue, since narrow canals in
+  a scan turn dull, and the dashes such a canal breaks into are joined (`joinDashes`). Labels, specks and
   thin bridges over water are ignored, and water narrower than a chosen width becomes a border, so its two sides touch.
   Lines and what's ignored are shared out between the areas beside them. An area left out becomes unused land, or sea
   if it touches no other, as a printed legend does. The areas then go through the same steps as a fantasy world, each piece of land as a
