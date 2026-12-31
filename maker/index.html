@@ -371,7 +371,7 @@
         <ol>
           <li>Sign in to War.app and open <a href="https://war.app/EnableMapDevelopment" target="_blank" rel="noopener">war.app/EnableMapDevelopment</a> once, to turn on map making.</li>
           <li>Go to Multi-Player, Design Maps, Create New Map, and choose the drawing you downloaded.</li>
-          <li>With the <a href="https://pdxlife.github.io/warlight-muli-script/" target="_blank" rel="noopener">Tidy up your Dashboard</a> userscript (3.91.0 or newer), press <strong>Fill in from Map maker</strong> in War.app's map designer and choose the details file. Without it, enter the names, centres, connections and bonuses by hand.</li>
+          <li>With the <a href="https://pdxlife.github.io/warlight-muli-script/" target="_blank" rel="noopener">Tidy up your Dashboard</a> userscript (3.91.0 or newer), press <strong>Fill in from Map maker</strong> in War.app's map designer and choose the details file. Without it, enter the names, centres, connections and bonuses by hand. <button type="button" class="link-btn" data-guide="userscript" aria-label="More about the userscript">More</button></li>
           <li>Create test games and play them with others before you make the map public.</li>
         </ol>
         <p class="small">Uploading a new drawing later keeps your details, as each territory keeps its number. A public version stays on War.app forever, and you need the rights to everything on it.</p>
@@ -506,15 +506,45 @@
         <li>In <b>Export</b>, download the drawing and the details.</li>
         <li>Sign in to War.app and open <a href="https://war.app/EnableMapDevelopment" target="_blank" rel="noopener">war.app/EnableMapDevelopment</a> once.</li>
         <li>Go to Multi-Player, Design Maps, Create New Map and choose the drawing.</li>
-        <li>With our <a href="https://pdxlife.github.io/warlight-muli-script/" target="_blank" rel="noopener">userscript</a>, press <b>Fill in from Map maker</b> and choose the details. Without it, enter them by hand.</li>
+        <li>Enter the details. Our userscript does it for you: <button type="button" class="link-btn" data-guide="userscript">see how</button>. Without it, type them in by hand.</li>
         <li>Play a few test games before making it public.</li>
       </ol>
       <p>A public version stays on War.app forever.<br>
       You need the rights to everything on the map.</p>
     </div>
   </details>
+  <details name="guide" id="guide-userscript">
+    <summary>11. Let the userscript fill in the details</summary>
+    <div>
+      <p>A userscript is a small add-on that adds buttons to War.app.<br>
+      Ours enters the names, centres, connections and bonuses for you.<br>
+      It needs a desktop browser.</p>
+      <p><strong>Install it once</strong></p>
+      <ol>
+        <li>Add <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener">Tampermonkey</a> to Chrome, Edge or Firefox.</li>
+        <li>In Chrome or Edge, open the extensions page, press <strong>Details</strong> on Tampermonkey and turn on <strong>Allow User Scripts</strong>.</li>
+        <li>Open <a href="https://pdxlife.github.io/warlight-muli-script/" target="_blank" rel="noopener">the userscript's page</a>, press <strong>Install</strong> and confirm.</li>
+        <li>Reload War.app. A small version number at the bottom right means it's running.</li>
+      </ol>
+      <p><strong>Fill in the details</strong></p>
+      <ol>
+        <li>On War.app, open your map in the map designer. Its drawing must be uploaded already.</li>
+        <li>Press <b>Fill in from Map maker</b>, to the right of <strong>Download SVG</strong>.</li>
+        <li>Choose the details file, look at the list of changes and press <strong>Fill in</strong>.</li>
+      </ol>
+      <p><strong>No such button?</strong></p>
+      <p>It's on from the start, but may have been switched off:</p>
+      <ol>
+        <li>On War.app, click your name at the top right and choose <strong>Muli's Userscript</strong>.</li>
+        <li>Search for "Map maker".</li>
+        <li>Turn on <strong>Fill in a map's details from Map maker</strong>.</li>
+        <li>Press <strong>Close &amp; Refresh</strong>.</li>
+      </ol>
+      <p>Still missing? The userscript must be version 3.91.0 or newer, and the map still in Development mode.</p>
+    </div>
+  </details>
   <details name="guide" id="guide-saving">
-    <summary>11. Keep your work</summary>
+    <summary>12. Keep your work</summary>
     <div>
       <p>Maps are saved in this browser only.<br>
       <b>Save project file</b> makes a copy you can open anywhere.<br>
@@ -524,7 +554,7 @@
     </div>
   </details>
   <details name="guide" id="guide-moving">
-    <summary>12. Moving around</summary>
+    <summary>13. Moving around</summary>
     <div>
       <p>Scroll to zoom.<br>
       Hold Space, or the right mouse button, and drag to move.<br>

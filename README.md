@@ -224,7 +224,8 @@ both neighbours. A territory's number is never given to another one, because war
 details to a new drawing by number.
 
 - **Guide** (`maker/guide.js`): the text is in `maker/index.html`. **More**, beside a step's tip, opens the part named
-  `guide-<step>`. Buttons are named there in `<b>`, and a test checks that they exist.
+  `guide-<step>`. Buttons are named there in `<b>`, and a test checks that they exist;
+  those of War.app and the userscript are in `<strong>`, so check them by hand.
 - **Drawing land** (`maker/land.js`): what's painted or outlined gets bays and headlands when it's let go, unless **Natural
   coast** is off. New sea stays inside what was drawn, so it can't reach untouched territories; very thin strokes stay
   exact. **Add island** makes a random one, with a strait to land nearby. An island or outlined land stays unused, or is

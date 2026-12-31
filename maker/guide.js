@@ -14,7 +14,7 @@ export function setupGuide() {
     from?.focus();
   };
   const open = (part, button) => {
-    from = button;
+    if (!guide.contains(button)) from = button;
     show(true);
     if (!part) return $("closeGuide").focus();
     part.open = true;
