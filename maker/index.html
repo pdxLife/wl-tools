@@ -19,7 +19,7 @@
 <main>
   <header class="page-head">
     <h1>Map maker</h1>
-    <p class="lede" id="lede">Make a map for War.app without any drawing software. Generate one, start from real countries or a fantasy world, draw the land or trace a picture, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
+    <p class="lede" id="lede">Make a map for War.app without any drawing software. Generate one, start from real countries, a fantasy world or a picture such as a city plan, or draw the land yourself, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
   </header>
 
   <section class="card" id="start" hidden>
@@ -29,10 +29,11 @@
         <label class="grow">Map name <input type="text" id="newName" maxlength="80" placeholder="For example, Northern Isles" autocomplete="off"></label>
         <label>Start with
           <select id="newStart">
-            <option value="empty">An empty map or a picture</option>
+            <option value="empty">An empty map or a picture to trace</option>
             <option value="generated">A generated map</option>
             <option value="borders">Real borders</option>
             <option value="azgaar">A fantasy world</option>
+            <option value="picture">A picture to convert</option>
           </select>
         </label>
         <label>Size
@@ -43,6 +44,14 @@
           </select>
         </label>
         <label data-start="empty">Picture to trace (optional) <input type="file" id="newPicture" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+        <label data-start="picture">Picture <input type="file" id="planFile" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+        <label data-start="picture">What does it show?
+          <select id="planShows">
+            <option value="colours">Districts in different colours</option>
+            <option value="lines">Blocks between streets or borders</option>
+            <option value="land">Only land and water</option>
+          </select>
+        </label>
         <label data-start="generated">Land
           <select id="newKind">
             <option value="continent">One continent</option>
@@ -136,6 +145,31 @@
           <p>There, open the menu with the arrow at the top left and choose <b>Export</b>. Under "Export to JSON", choose <b>Full</b> and save the file. Then choose it here.</p>
           <label>World file <input type="file" id="newFile" accept=".json,application/json"></label>
         </details>
+      </div>
+      <div class="picker" data-start="picture">
+        <div id="planBox" hidden>
+          <div class="toolbar">
+            <div class="chips" id="planTools" role="group" aria-label="What to click">
+              <button type="button" class="chip" data-tool="water">Water</button>
+              <button type="button" class="chip" data-tool="lines">Street or border</button>
+              <button type="button" class="chip" data-tool="out">Leave out</button>
+            </div>
+            <div class="swatches" id="planColours"></div>
+            <span class="spacer"></span>
+            <label class="check"><input type="checkbox" id="planSeen" checked> Show what was found</label>
+            <button type="button" class="btn" id="planZoom" aria-pressed="false">Closer</button>
+          </div>
+          <p class="small" id="planTip"></p>
+          <div class="picker-map plan-frame" id="planFrame"><canvas id="plan" role="img" aria-label="Your picture: click its colours"></canvas></div>
+          <div class="plan-sliders">
+            <label class="range">Similar colours <input type="range" id="planSimilar" min="2" max="40" value="12"></label>
+            <label class="range">Narrow water becomes a border <input type="range" id="planNarrow" min="0" max="60" step="2" value="12"></label>
+            <label class="range">Ignore small marks, such as labels <input type="range" id="planMarks" min="4" max="80" step="2" value="16"></label>
+          </div>
+          <p class="picked" id="planCount" role="status"></p>
+          <div class="row-actions"><button class="btn primary" id="usePlan" disabled hidden>Use this picture</button></div>
+        </div>
+        <p class="small">Best is a PNG with flat colours and few labels, about 1,400 to 2,000 pixels wide. Photos and shaded or old maps are better traced: choose <b>An empty map or a picture to trace</b>. The territories get no names; the picture stays visible under the map so you can read them off it. It never leaves your computer, but the map takes its shapes, so only use pictures you made or may reuse.</p>
       </div>
       <p class="small" data-start="empty">With a picture, the map takes its proportions. The picture is only a guide and never becomes part of the map, but what you trace from it does, so only trace pictures you made or may reuse.</p>
       <div class="row-actions" id="startButton"><button class="btn primary">Start</button></div>

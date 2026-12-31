@@ -439,14 +439,16 @@ export function fromBorders(borders, { codes, mode, territories = 100, evenness 
 }
 
 // A world from azgaar.js, already drawn on a grid of the map's size.
-export function fromWorld({ width, height, countries, regions, cells, ranges, title }, { territories = 100, evenness = 50, mountains = "land" }, rand = Math.random) {
+export function fromWorld({ width, height, countries, regions, cells, ranges, title, nameless = false }, { territories = 100, evenness = 50, mountains = "land" }, rand = Math.random) {
   const grid = createGrid(width, height), water = createGrid(width, height);
   grid.cells = decode(cells, grid.cells.length);
   grid.cells.forEach((v, i) => v === LAKE && ((water.cells[i] = 1), (grid.cells[i] = LAND)));
   const homes = countries.map((name) => ({ name }));
   const land = new Map(regions.map(([name, country], k) => [k + 1, { name, country: homes[country] }]));
   const areas = mountains === "land" ? [] : rangeAreas(grid, land, decode(ranges, grid.cells.length), mountains === "pass");
-  return { width, height, ...finish(grid, land, { water, areas, mode: "fitted", territories, limits: limitsFor(evenness), mend: true }, rand), title };
+  const made = finish(grid, land, { water, areas, mode: "fitted", territories, limits: limitsFor(evenness), mend: true }, rand);
+  if (nameless) Object.assign(made, { names: {}, bonuses: made.bonuses.map(({ ids }, k) => ({ name: `Bonus ${k + 1}`, ids })) });
+  return { width, height, ...made, title };
 }
 
 function rangeAreas({ cells }, land, marks, pass) {

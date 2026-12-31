@@ -213,8 +213,8 @@ can open.
 
 ## Map maker (`maker/`)
 
-Makes a war.app map in the browser, for people who have never made one: generate one, start from real countries
-or a fantasy world, draw the land or trace a picture, divide it into territories, connect them over water, group them into bonuses, check the
+Makes a war.app map in the browser, for people who have never made one: generate one, start from real countries,
+a fantasy world or a picture such as a city plan, draw the land or trace a picture, divide it into territories, connect them over water, group them into bonuses, check the
 result against war.app's rules, and export it.
 
 The map is a grid of 2 × 2 pixel cells (`maker/grid.js`), each holding a territory number, sea (0) or
@@ -260,6 +260,15 @@ details to a new drawing by number.
   `maker/world.js`). High mountains can become wasteland: peaks (height 70 or more, of 100) a few
   steps apart are one range, and small ranges are left out. The project keeps the drawn world, not the file. Azgaar's
   [policy](https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Policy) allows any use of the maps made there.
+- **A picture to convert** (`maker/convert.js`, `maker/picture.js`), such as a city plan, is read by its colours. People say what it
+  shows (districts in different colours, blocks between streets or borders, or only land and water), and click the
+  water and, for blocks, a street or border. Colours are compared by how different they look (CIELAB). Labels, specks and
+  thin bridges over water are ignored, and water narrower than a chosen width becomes a border, so its two sides touch.
+  Lines and what's ignored are shared out between the areas beside them. An area left out becomes unused land, or sea
+  if it touches no other, as a printed legend does. The areas then go through the same steps as a fantasy world, each piece of land as a
+  country, so nothing is joined across water. Territories get no names, since made-up ones would be wrong for a real
+  city; the picture stays under the map to read them off. A flat PNG works best. Photos and shaded or old maps are better
+  traced, a wide gap in a line joins two areas, and text and bridges aren't recognised.
 - **The copy of Azgaar** (`azgaar/`, version 1.164.0, MIT) is built, so don't edit it. To update it, download the source of a release, run
   `npm ci --ignore-scripts` in it, then `node maker/dev/azgaar.js <source folder>`, and set `VERSION` in `maker/fantasy.js`. That leaves out
   coats of arms (some may only be used non-commercially), textures, other languages and visitor tracking, and blocks
@@ -316,7 +325,7 @@ node maker/dev/borders.js <regions.geojson> <lakes.geojson> <areas.geojson> > ma
 ```
 
 Maps are saved in the browser (IndexedDB, `wl-tools-maker`) with no expiry, and can be saved and
-opened as a project file. The picture you trace stays in the browser: it's in neither the project file
+opened as a project file. The picture you trace or convert stays in the browser: it's in neither the project file
 nor the export. Maps that wrap round the edge and custom distribution modes aren't supported.
 
 ## Attack odds (`attack/`)
