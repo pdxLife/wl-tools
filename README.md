@@ -225,8 +225,10 @@ details to a new drawing by number.
 
 - **Drawing land** (`maker/land.js`): what's painted or outlined gets bays and headlands when it's let go, unless **Natural
   coast** is off. New sea stays inside what was drawn, so it can't reach untouched territories; very thin strokes stay
-  exact. **Add island** makes a random one, with a strait to land nearby. It stays unused land, or is divided at once into
-  territories about as large as the map's others; **Divide land**, in the Territories step, does that later for one piece.
+  exact. **Add island** makes a random one, with a strait to land nearby. An island or outlined land stays unused, or is
+  divided at once into territories about as large as the map's others (**Divide into territories**). After an outline
+  that's an undo step of its own, only new land is divided, and strips too small for a territory join the one they touch.
+  **Divide land**, in the Territories step, divides one piece later.
 - **Generate a map** (`maker/generate.js`) fills the grid with one continent, several, islands or land
   around a sea, then divides it, connects it over water, groups it into bonuses and names it
   (`maker/names.js`). The coast is a rough shape plus noise, cut at the height that gives the wanted

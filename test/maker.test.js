@@ -10,7 +10,7 @@ import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, census, centres, creat
 import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
 import { settingsFor, snapshot } from "../maker/fantasy.js";
 import { STYLE_COUNT, nameLike, namer, sharedName } from "../maker/names.js";
-import { addIsland, divideLand, naturalCoast } from "../maker/land.js";
+import { addIsland, divideDrawn, divideLand, naturalCoast } from "../maker/land.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import * as data from "../maker/borders.js";
 import { parseWorld, readWorld as fromData } from "../maker/azgaar.js";
@@ -173,6 +173,20 @@ test("dividing one piece of land leaves the others, in sizes like the map's terr
   assert.equal(made.length, 9);
   assert.equal(area(grid, LAND).length, 900);
   assert.equal(area(grid, 1).length, 900);
+});
+
+test("dividing what was just drawn leaves other land alone and gives thin strips to their neighbour", () => {
+  const grid = createGrid(800, 600);
+  rect(grid, 10, 10, 40, 40, 1);
+  rect(grid, 100, 70, 190, 100, LAND);
+  const before = grid.cells.slice();
+  rect(grid, 100, 100, 190, 190, LAND);
+  rect(grid, 40, 10, 45, 40, LAND);
+  rect(grid, 300, 100, 315, 115, LAND);
+  const made = divideDrawn(grid, before, counter(2), random(1));
+  assert.equal(made.length, 10, "nine on the large piece and one small island");
+  assert.equal(area(grid, LAND).length, 90 * 30, "unused land that was there stays");
+  assert.equal(area(grid, 1).length, 35 * 30);
 });
 
 test("a border cuts a territory in two and the larger part keeps its number", () => {

@@ -3,7 +3,7 @@ import { check } from "./checks.js";
 import { BOX, bendTo, connectionLines, inkOn, linkKey, linkName, measure, nameOf, nextTo, onOutline, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, random, replaceAll } from "./grid.js";
 import { generate, mostTerritories } from "./generate.js";
-import { addIsland, divideLand, naturalCoast } from "./land.js";
+import { addIsland, divideDrawn, divideLand, naturalCoast } from "./land.js";
 import { letter } from "./lettering.js";
 import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
 import { nameLike, sharedName } from "./names.js";
@@ -16,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 const STEPS = {
   land: {
     tip: "Draw where the land is. Add islands, outline an area or paint it: the coasts come out natural. Tracing? Add your picture on the right first, and turn off Natural coast.",
-    tools: [["outline", "Outline land", "Draw around an area and let go: everything inside becomes land."], ["outlineSea", "Outline sea", "Draw around an area and let go: everything inside becomes sea."], ["island", "Add island", "Click the sea for a small island, or drag from its middle for a larger one. Undo and try again for another shape."], ["paintLand", "Paint land", "Drag to add land."], ["paintSea", "Paint sea", "Drag to turn land into sea. This also removes territories."], ["fill", "Fill", "Click an enclosed stretch of sea to turn it into land, or unused land to turn it into sea."]],
+    tools: [["outline", "Outline land", "Draw around an area and let go: everything inside becomes land, or territories if you tick Divide into territories."], ["outlineSea", "Outline sea", "Draw around an area and let go: everything inside becomes sea."], ["island", "Add island", "Click the sea for a small island, or drag from its middle for a larger one. Undo and try again for another shape."], ["paintLand", "Paint land", "Drag to add land."], ["paintSea", "Paint sea", "Drag to turn land into sea. This also removes territories."], ["fill", "Fill", "Click an enclosed stretch of sea to turn it into land, or unused land to turn it into sea."]],
   },
   territories: {
     tip: "Divide the land into territories. Let the tool divide it for you on the right, or draw borders yourself. War.app needs at least 20; competitive maps usually have 80 to 150.",
@@ -275,7 +275,7 @@ function setTool(name) {
   for (const b of $("tools").children) b.classList.toggle("on", b.dataset.tool === name), b.setAttribute("aria-pressed", b.dataset.tool === name);
   $("brushRow").hidden = !BRUSHES.includes(name);
   $("naturalRow").hidden = !COASTS.includes(name);
-  $("divideNewRow").hidden = name !== "island";
+  $("divideNewRow").hidden = !["outline", "island"].includes(name);
   $("frame").classList.toggle("draws", BRUSHES.includes(name) || LINES.includes(name) || ["fill", "island", "divideLand"].includes(name));
   $("frame").classList.toggle("placing", name === "bonus");
   $("cursor").setAttribute("r", 0);
@@ -575,14 +575,23 @@ function endStroke() {
   }
   if (tool === "border") return endBorder(points);
   if (points.length < 3) return;
+  const { cells } = P.grid, before = cells.slice();
+  const land = tool === "outline";
   change(() => {
     const inside = rasterize([points], P.grid.w, P.grid.h, CELL);
-    const { cells } = P.grid, before = cells.slice();
-    const land = tool === "outline";
     for (let i = 0; i < cells.length; i++) if (inside[i] && (!land || cells[i] === SEA)) cells[i] = land ? LAND : SEA;
     roughen(before);
     absorbSpecks(P.grid);
   }, { cells: true });
+  if (land && $("divideNew").checked) divideOutlined(before);
+}
+
+// A step of its own, so Undo takes back the borders and keeps the drawing.
+function divideOutlined(before) {
+  if (!P.grid.cells.some((v, i) => v === LAND && before[i] === SEA)) return hint("You drew no new land. To divide unused land that's there, use Divide land in step 2.", true);
+  let made = [];
+  change(() => (made = divideDrawn(P.grid, before, newId, chance())), { cells: true });
+  if (made.length > 1) hint(`Divided into ${made.length} territories. For other borders, Undo once and use Divide land in step 2.`);
 }
 
 const reachOf = ([a, b]) => (b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0);

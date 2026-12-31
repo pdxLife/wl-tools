@@ -1,4 +1,4 @@
-import { LAND, SEA, census, divide, eachNear, noise, patchAt, patches } from "./grid.js";
+import { LAND, SEA, census, divide, eachNear, isTerritory, noise, patchAt, patches } from "./grid.js";
 
 const FAR = 1e6;
 
@@ -109,10 +109,35 @@ export function addIsland(grid, [px, py], radius, rand) {
   return made;
 }
 
+function typicalSize(grid) {
+  const sizes = [...census(grid).area].map(([, n]) => n).sort((a, b) => a - b);
+  return Math.max(450, sizes.length ? sizes[sizes.length >> 1] : grid.cells.length * 0.0045);
+}
+
+const divideBy = (grid, piece, typical, newId, rand) => divide(grid, piece, Math.min(300, Math.max(1, Math.round(piece.length / typical))), newId, rand);
+
 // Divides one piece of unused land into territories about as large as the map's others.
 export function divideLand(grid, start, newId, rand) {
-  const piece = patchAt(grid, start);
-  const sizes = [...census(grid).area].map(([, n]) => n).sort((a, b) => a - b);
-  const typical = Math.max(450, sizes.length ? sizes[sizes.length >> 1] : grid.cells.length * 0.0045);
-  return divide(grid, piece, Math.min(300, Math.max(1, Math.round(piece.length / typical))), newId, rand);
+  return divideBy(grid, patchAt(grid, start), typicalSize(grid), newId, rand);
+}
+
+// Divides only the unused land that was sea before. A strip too small for a territory goes to the one it touches most.
+export function divideDrawn(grid, before, newId, rand) {
+  const { w, h, cells } = grid;
+  const typical = typicalSize(grid), made = [];
+  const drawn = { w, h, cells: Uint16Array.from(cells, (v, i) => (v === LAND && before[i] === SEA ? 1 : 0)) };
+  for (const { cells: piece } of patches(drawn, (v) => v === 1).list) {
+    const votes = new Map();
+    let joined = false;
+    if (piece.length < typical * 0.4) for (const i of piece) eachNear(grid, i, (j) => {
+      if (drawn.cells[j] || cells[j] === SEA) return;
+      joined = true;
+      if (isTerritory(cells[j])) votes.set(cells[j], (votes.get(cells[j]) ?? 0) + 1);
+    });
+    if (votes.size) {
+      const [to] = [...votes].reduce((a, b) => (b[1] > a[1] ? b : a));
+      for (const i of piece) cells[i] = to;
+    } else if (!joined) made.push(...divideBy(grid, piece, typical, newId, rand));
+  }
+  return made;
 }
