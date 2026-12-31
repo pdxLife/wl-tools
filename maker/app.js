@@ -4,10 +4,11 @@ import { BOX, bendTo, connectionLines, inkOn, linkKey, linkName, measure, nameOf
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, random, replaceAll } from "./grid.js";
 import { generate, mostTerritories } from "./generate.js";
 import { addIsland, divideDrawn, divideLand, naturalCoast } from "./land.js";
+import { chosenPlan, forgetPlan, setupConvert } from "./convert.js";
 import { letter } from "./lettering.js";
 import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
 import { nameLike, namesLike, sharedName } from "./names.js";
-import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
+import { deleteProject, fitSize, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
 import { chosenWorld, forgetWorld, setupFantasy } from "./fantasy.js";
 import { fromBorders, fromWorld, listed } from "./world.js";
@@ -1046,7 +1047,7 @@ function readPicture(file) {
     reader.onload = () => {
       const img = new Image();
       img.onerror = wrong;
-      img.onload = () => resolve({ url: reader.result, w: img.naturalWidth, h: img.naturalHeight });
+      img.onload = () => resolve({ img, url: reader.result, w: img.naturalWidth, h: img.naturalHeight });
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
@@ -1168,8 +1169,8 @@ function showStartFields() {
   for (const e of document.querySelectorAll("[data-start]")) e.hidden = e.dataset.start !== how;
   $("newContinentsRow").hidden = how !== "generated" || $("newKind").value !== "continents";
   $("newCountRow").hidden = how === "empty" || (how === "borders" && $("newMode").value !== "fitted");
-  $("startButton").hidden = how === "azgaar";
-  if (how === "azgaar") $("newCount").max = 300;
+  $("startButton").hidden = how === "azgaar" || how === "picture";
+  if (how === "azgaar" || how === "picture") $("newCount").max = 300;
   else if (how === "borders") {
     $("newCount").max = 300;
     loadPicker();
@@ -1205,8 +1206,22 @@ async function startFromAzgaar(size) {
   forgetWorld();
 }
 
-async function openMade(made, fit, world = null) {
-  await open(newProject({ name: $("newName").value.trim(), width: made.width, height: made.height }));
+async function startFromPicture() {
+  let made, plan;
+  const fit = { mountains: "land", territories: Number($("newCount").value), evenness: 50, seed: newSeed() };
+  try {
+    plan = chosenPlan();
+    made = fromAzgaar(plan.world, fit);
+  } catch (err) {
+    return toast(err.message);
+  }
+  await openMade(made, fit, plan.world, plan.picture);
+  forgetPlan();
+  if (made.count > fit.territories * 1.1) toast(`The map has ${made.count} territories, since each piece of land needs at least one. Paint sea over small islands you don't need.`);
+}
+
+async function openMade(made, fit, world = null, image = null) {
+  await open(newProject({ name: $("newName").value.trim(), width: made.width, height: made.height }), image);
   fillWith(made);
   P.fit = fit;
   P.world = world;
@@ -1228,6 +1243,7 @@ function setupProjects() {
   $("showStart").onclick = showStart;
   setupPicker();
   setupFantasy(toast);
+  setupConvert(toast, readPicture);
   $("newStart").onchange = $("newKind").onchange = $("newMode").onchange = showStartFields;
   $("newSize").onchange = () => {
     $("newCount").value = { "1000x750": 40, "1400x1000": 100, "2000x1500": 200 }[$("newSize").value];
@@ -1239,14 +1255,14 @@ function setupProjects() {
     let [width, height] = $("newSize").value.split("x").map(Number), image = null;
     if ($("newStart").value === "borders") return startFromBorders(width * height);
     if ($("newStart").value === "azgaar") return startFromAzgaar(width * height);
+    if ($("newStart").value === "picture") return startFromPicture();
     const generated = $("newStart").value === "generated";
     const file = !generated && $("newPicture").files[0];
     if (file) {
       try {
         const { url, w, h } = await readPicture(file);
-        const k = Math.sqrt((width * height) / (w * h));
-        const size = (v, [min, max]) => 2 * Math.round(Math.min(max, Math.max(min, v * k)) / 2);
-        [width, height, image] = [size(w, LIMITS.width), size(h, LIMITS.height), url];
+        [width, height] = fitSize(w, h, width * height);
+        image = url;
       } catch (err) {
         return toast(err.message);
       }

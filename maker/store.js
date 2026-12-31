@@ -5,6 +5,12 @@ import { LAKE } from "./world.js";
 const FORMAT = "wl-tools-map-project";
 export const LIMITS = { width: [200, 3500], height: [200, 2500] };
 
+// The map size with a picture's proportions and about the given area.
+export function fitSize(w, h, area) {
+  const k = Math.sqrt(area / (w * h));
+  return [[w, LIMITS.width], [h, LIMITS.height]].map(([v, [min, max]]) => 2 * Math.round(Math.min(max, Math.max(min, v * k)) / 2));
+}
+
 export function newProject({ name = "", width = 1200, height = 900 } = {}) {
   return {
     id: crypto.randomUUID(), name, size: [width, height], grid: createGrid(width, height), nextId: 1,
@@ -97,7 +103,7 @@ function readable(v, width, height) {
   } catch {
     return null;
   }
-  return { title: v.title, width, height, countries: [...v.countries], regions: v.regions.map(([name, country]) => [name, country]), cells: v.cells, ranges: v.ranges };
+  return { title: v.title, width, height, countries: [...v.countries], regions: v.regions.map(([name, country]) => [name, country]), cells: v.cells, ranges: v.ranges, ...(v.nameless === true && { nameless: true }) };
 }
 
 function drawing(v) {

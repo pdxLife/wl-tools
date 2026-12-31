@@ -2,7 +2,7 @@ import { LAND, SEA, census, divide, eachNear, isTerritory, noise, patchAt, patch
 
 const FAR = 1e6;
 
-function distances({ w, h }, from) {
+export function distances({ w, h }, from) {
   const away = Float32Array.from(from, (v) => (v ? 0 : FAR));
   const pass = (start, step, side) => {
     for (let i = start; i >= 0 && i < away.length; i += step) {
