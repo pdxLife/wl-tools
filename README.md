@@ -257,6 +257,7 @@ details to a new drawing by number.
   nothing for a pass to join, and the page says so. Land cut off by a wall becomes a territory of its own, or wasteland if
   it's small. On any map, **Paint wasteland** draws them by hand and **Connect** adds or removes a pass.
 - **Random name**, under each bonus, makes up a name that sounds like the others on the map (`nameLike` in `maker/names.js`).
+  A bonus of one territory, or one still called "Bonus N", can also take the name of its largest territory.
 - **Suggest bonuses** groups neighbouring territories that have no bonus. The suggested income is the
   number of territories minus 1, or minus 2 from 6 territories up when at most 2 need defending, after
   the table in war.app's [wiki](https://war.app/wiki/Map_Making_Details).

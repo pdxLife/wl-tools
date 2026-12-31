@@ -1,6 +1,6 @@
 import { bonusColor, suggestGroups, suggestValue } from "./bonuses.js";
 import { check } from "./checks.js";
-import { BOX, bendTo, connectionLines, inkOn, linkKey, measure, nameOf, nextTo, onOutline, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
+import { BOX, bendTo, connectionLines, inkOn, linkKey, linkName, measure, nameOf, nextTo, onOutline, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, random, replaceAll } from "./grid.js";
 import { generate, mostTerritories } from "./generate.js";
 import { letter } from "./lettering.js";
@@ -395,6 +395,12 @@ function renderLinks() {
   if (!P.links.length) $("linkList").replaceChildren(html("li", { className: "muted", textContent: "None yet." }));
 }
 
+function ownName(b) {
+  if (b.ids.length !== 1 && !/^(Bonus \d+)?$/.test(b.name)) return "";
+  const [id] = [...b.ids].sort((x, y) => shape.area.get(y) - shape.area.get(x)), name = P.names[id]?.trim() ?? "";
+  return linkName(name) && P.bonuses.every((x) => linkName(x.name) !== linkName(name)) ? name : "";
+}
+
 function renderBonuses() {
   const next = nextTo(P, shape);
   const list = $("bonusList");
@@ -425,6 +431,12 @@ function renderBonuses() {
     const random = html("button", { type: "button", className: "link-btn", textContent: "Random name", title: "A made-up name that sounds like the others on this map" });
     random.dataset.random = 1;
     sub.append(" · ", random);
+    const own = ownName(b);
+    if (own) {
+      const take = html("button", { type: "button", className: "link-btn", textContent: `Use “${own}”`, title: "Name it after its territory, or its largest one" });
+      take.dataset.own = own;
+      sub.append(" · ", take);
+    }
     if (b.value !== wanted) {
       const use = html("button", { type: "button", className: "link-btn", textContent: `Use suggested +${wanted}` });
       use.dataset.use = 1;
@@ -900,6 +912,7 @@ function setupPanels() {
       change(() => (b.name = nameLike([...Object.values(P.names), ...P.bonuses.map((x) => x.name)], Math.random)));
       return li.querySelector("[data-random]").focus({ preventScroll: true });
     }
+    if (e.target.dataset.own) return change(() => (b.name = e.target.dataset.own));
     if (e.target.dataset.use) return change(() => (b.auto = true));
     if (!e.target.matches("input")) chooseBonus(b.id);
   });
