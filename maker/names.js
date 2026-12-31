@@ -37,9 +37,9 @@ export function sharedName(names) {
   return count > 1 && count > names.length / 2 ? base : "";
 }
 
-// A new name that sounds like the ones on the map: each letter is one that follows the two before it in those names, as
-// in Azgaar's generator, which does it with syllables. With too few names to learn from, it's one of the styles above.
-export function nameLike(names, rand) {
+// New names that sound like the ones on the map: each letter is one that follows the two before it in those names, as
+// in Azgaar's generator, which does it with syllables. With too few names to learn from, they're in one of the styles above.
+export function namesLike(names, count, rand) {
   const words = [...new Set(names.flatMap((n) => n.toLowerCase().match(/\p{L}{4,}/gu) ?? []))].filter((w) => !PLAIN.test(w));
   const pick = (list) => list[Math.floor(rand() * list.length)];
   const after = new Map();
@@ -47,7 +47,8 @@ export function nameLike(names, rand) {
     const key = `${all[k - 2] ?? "."}${all[k - 1] ?? "."}`;
     after.set(key, [...(after.get(key) ?? []), c]);
   });
-  for (let tries = 0; words.length >= 12 && tries < 400; tries++) {
+  const made = [], known = [...words];
+  for (let tries = 0; words.length >= 12 && made.length < count && tries < count * 400; tries++) {
     let word = "..";
     while (word.length < 14) {
       const c = pick(after.get(word.slice(-2)));
@@ -55,8 +56,13 @@ export function nameLike(names, rand) {
       word += c;
     }
     word = word.slice(2);
-    if (word.length < 5 || word.length > 10 || UNFIT.test(word) || words.some((w) => w.startsWith(word) || word.startsWith(w))) continue;
-    return word[0].toUpperCase() + word.slice(1);
+    if (word.length < 5 || word.length > 10 || UNFIT.test(word) || known.some((w) => w.startsWith(word) || word.startsWith(w))) continue;
+    known.push(word);
+    made.push(word[0].toUpperCase() + word.slice(1));
   }
-  return namer(rand, names)(Math.floor(rand() * STYLE_COUNT));
+  const invent = namer(rand, [...names, ...made]), style = Math.floor(rand() * STYLE_COUNT);
+  while (made.length < count) made.push(invent(style));
+  return made;
 }
+
+export const nameLike = (names, rand) => namesLike(names, 1, rand)[0];

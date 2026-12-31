@@ -272,8 +272,9 @@ details to a new drawing by number.
   cut off completely still gets one. If all the territories facing each other over a wall already touch, there's
   nothing for a pass to join, and the page says so. Land cut off by a wall becomes a territory of its own, or wasteland if
   it's small. On any map, **Paint wasteland** draws them by hand and **Connect** adds or removes a pass.
-- **Random name**, under each bonus, makes up a name that sounds like the others on the map (`nameLike` in `maker/names.js`).
-  Before it, **Use "…"** offers the name more than half of its territories share, such as "Ardia" for "Northern Ardia" and
+- **Random name**, under each bonus and as a dice next to each territory's name, makes up a name that sounds like the
+  others on the map (`namesLike` in `maker/names.js`). A button above the list names all territories without one.
+  For a bonus, **Use "…"** offers the name more than half of its territories share, such as "Ardia" for "Northern Ardia" and
   "Southern Ardia" (`sharedName`). Without one, a bonus of one territory, or one still called "Bonus N", is offered the
   name of its largest territory.
 - **Suggest bonuses** groups neighbouring territories that have no bonus. The suggested income is the

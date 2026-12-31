@@ -6,7 +6,7 @@ import { generate, mostTerritories } from "./generate.js";
 import { addIsland, divideDrawn, divideLand, naturalCoast } from "./land.js";
 import { letter } from "./lettering.js";
 import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
-import { nameLike, sharedName } from "./names.js";
+import { nameLike, namesLike, sharedName } from "./names.js";
 import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
 import { chosenWorld, forgetWorld, setupFantasy } from "./fantasy.js";
@@ -314,6 +314,10 @@ function renderFit() {
   $("fitResult").textContent = n === P.fit.territories ? "" : `The map has ${n} now.`;
 }
 
+const DICE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/></svg>';
+const namesInUse = () => [...Object.values(P.names), ...P.bonuses.map((b) => b.name)];
+const unnamed = () => shape.ids.filter((id) => !P.names[id]?.trim());
+
 function renderNames() {
   const list = $("names");
   const key = shape.ids.join();
@@ -322,17 +326,21 @@ function renderNames() {
     list.replaceChildren(...shape.ids.map((id) => {
       const input = html("input", { type: "text", maxLength: 80, autocomplete: "off", spellcheck: false });
       input.setAttribute("aria-label", `Name of territory ${id}`);
-      const li = html("li", {}, html("span", { className: "no", textContent: id }), input);
+      const dice = html("button", { type: "button", className: "icon-btn dice", title: "Random name", innerHTML: DICE });
+      dice.setAttribute("aria-label", `Random name for territory ${id}`);
+      const li = html("li", {}, html("span", { className: "no", textContent: id }), input, dice);
       li.dataset.id = id;
       return li;
     }));
   }
   for (const li of list.children) {
-    const id = Number(li.dataset.id), input = li.lastChild;
+    const id = Number(li.dataset.id), input = li.querySelector("input");
     if (document.activeElement !== input || input.value.trim() === (P.names[id] ?? "")) input.value = P.names[id] ?? "";
     li.classList.toggle("on", id === selected);
   }
-  const named = shape.ids.filter((id) => P.names[id]?.trim()).length;
+  const left = unnamed().length, named = shape.ids.length - left;
+  $("nameRest").hidden = !left;
+  $("nameRest").textContent = left === 1 ? "Name the last one at random" : `Name ${named ? "the other" : "all"} ${left} at random`;
   $("nameCount").textContent = shape.ids.length ? `${named} of ${shape.ids.length} named` : "";
   $("nameHelp").textContent = shape.ids.length ? "Press Enter to go to the next one." : "Territories appear here once you've made some.";
 }
@@ -649,7 +657,7 @@ function click(p, target) {
     renderPanels();
     const row = $("names").querySelector(`[data-id="${id}"]`);
     row?.scrollIntoView({ block: "nearest" });
-    row?.lastChild.focus({ preventScroll: true });
+    row?.querySelector("input").focus({ preventScroll: true });
     return;
   }
   if (!first || first === id) {
@@ -927,11 +935,21 @@ function setupPanels() {
     renderPanels();
   });
   $("names").addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
+    if (e.key !== "Enter" || !e.target.matches("input")) return;
     e.preventDefault();
-    const next = e.target.closest("li").nextElementSibling?.lastChild;
+    const next = e.target.closest("li").nextElementSibling?.querySelector("input");
     if (next) next.focus();
     else e.target.blur();
+  });
+
+  $("names").addEventListener("click", (e) => {
+    if (!e.target.closest(".dice")) return;
+    selected = Number(e.target.closest("li").dataset.id);
+    change(() => (P.names[selected] = nameLike(namesInUse(), Math.random)));
+  });
+  $("nameRest").onclick = () => change(() => {
+    const ids = unnamed(), made = namesLike(namesInUse(), ids.length, Math.random);
+    ids.forEach((id, k) => (P.names[id] = made[k]));
   });
 
   $("newBonus").onclick = () => change(() => (activeBonus = addBonus()));
@@ -960,7 +978,7 @@ function setupPanels() {
     if (e.target.closest(".icon-btn")) return change(() => (P.bonuses = P.bonuses.filter((x) => x !== b)));
     if (e.target.dataset.random) {
       const li = e.target.closest("li");
-      change(() => (b.name = nameLike([...Object.values(P.names), ...P.bonuses.map((x) => x.name)], Math.random)));
+      change(() => (b.name = nameLike(namesInUse(), Math.random)));
       return li.querySelector("[data-random]").focus({ preventScroll: true });
     }
     if (e.target.dataset.own) return change(() => (b.name = e.target.dataset.own));

@@ -9,7 +9,7 @@ import { bendTo, connectionLines, linkName, measure, nextTo, placeBoxes, placeWo
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, patches, random } from "../maker/grid.js";
 import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
 import { settingsFor, snapshot } from "../maker/fantasy.js";
-import { STYLE_COUNT, nameLike, namer, sharedName } from "../maker/names.js";
+import { STYLE_COUNT, nameLike, namer, namesLike, sharedName } from "../maker/names.js";
 import { addIsland, divideDrawn, divideLand, naturalCoast } from "../maker/land.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import * as data from "../maker/borders.js";
@@ -500,6 +500,16 @@ test("a random name sounds like the map's own names, and is new", () => {
     assert.ok([...made.toLowerCase()].slice(0, -1).every((c, i) => pairs.has(c + made[i + 1])), made);
   }
   assert.match(nameLike(["Bonus 1"], rand), /^[A-Z][a-z]+$/);
+});
+
+test("names for many territories at once are all new and different", () => {
+  const rand = random(8), name = namer(rand), own = Array.from({ length: 30 }, () => name(1));
+  for (const names of [own, [], ["Alpha", ""]]) {
+    const made = namesLike(names, 300, rand);
+    assert.equal(made.length, 300);
+    assert.equal(new Set([...made, ...names].map((n) => n.toLowerCase())).size, 300 + names.length);
+  }
+  assert.deepEqual(namesLike(own, 0, rand), []);
 });
 
 test("a bonus can take the name most of its territories share", () => {

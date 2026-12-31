@@ -89,6 +89,9 @@ input[type="range"] { accent-color: var(--accent); }
 .link-btn:hover { text-decoration: underline; }
 .icon-btn { flex: none; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 4px; }
 .icon-btn:hover { color: var(--danger); }
+.dice:hover { color: var(--accent); }
+.dice svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.dice path { stroke-width: 2.6; }
 
 .note-list { font-size: 14px; }
 .note-list li { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); }
