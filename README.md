@@ -269,8 +269,9 @@ details to a new drawing by number.
   light lettering to suit. They keep apart and go beside their own bonus's land where there's room. A name that would end up more
   than 50 px from it is left out, and the Bonuses step says how many are missing. A pass over
   wasteland is drawn thicker than a line over water, since it's short. Lines are straight or round, all of them or one
-  by one. A round line bends to the side where other territories hide less of it, until its side is chosen. It's exported
-  as short straight pieces.
+  by one. A line starts at the nearest points of its two territories. If other territories would hide it, it looks for the
+  shortest line between their coasts that stays in view, rounder if needed (`route` in `maker/export.js`). Dragging its
+  ends or middle fixes it in place. Round lines are exported as short straight pieces.
 - **The details file** holds what the drawing can't: `{ "format": "wl-tools-map", "version": 1, "name",
   "commands" }`, where `commands` are those of war.app's
   [Set map details API](https://war.app/wiki/Set_map_details_API): `setTerritoryName`,

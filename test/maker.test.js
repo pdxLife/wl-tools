@@ -4,7 +4,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { suggestGroups, suggestValue } from "../maker/bonuses.js";
 import { check } from "../maker/checks.js";
-import { connectionLines, linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
+import { bendTo, connectionLines, linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, patches, random } from "../maker/grid.js";
 import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
 import { STYLE_COUNT, namer } from "../maker/names.js";
@@ -226,6 +226,7 @@ test("each broken rule is found", () => {
   rect(over.grid, 100, 30, 150, 70, 2);
   rect(over.grid, 200, 30, 250, 70, 3);
   over.links = [[1, 3]];
+  over.bends = { "1-3": 0 };
   assert.ok(["hidden-line", "no-bonus", "long"].every((c) => codes(over).includes(c)));
   over.links = [[1, 2], [2, 3]];
   assert.ok(!codes(over).includes("hidden-line"));
@@ -258,13 +259,15 @@ test("connection lines can be round, all of them or one by one", () => {
   const p = newProject({ width: 600, height: 400 });
   rect(p.grid, 5, 45, 30, 55, 1);
   rect(p.grid, 100, 45, 125, 55, 2);
-  rect(p.grid, 55, 35, 70, 51, 3);
+  rect(p.grid, 55, 35, 70, 56, 3);
   p.links = [[1, 2]];
+  p.bends = { "1-2": 0 };
   const line = () => connectionLines(p, measure(p))[0];
   assert.equal(line().points.length, 2);
   assert.ok(codes(p).includes("hidden-line"));
 
   p.curved = true;
+  p.bends = {};
   const [, y1, , y2] = line().ends, low = Math.max(...line().points.map((q) => q[1]));
   assert.ok(low > Math.max(y1, y2) + 20, "bends down, away from the territory in between");
   assert.ok(!codes(p).includes("hidden-line"));
@@ -279,7 +282,32 @@ test("connection lines can be round, all of them or one by one", () => {
   assert.deepEqual([again.curved, again.bends], [true, { "1-2": 1 }]);
   const { curved, bends, ...old } = serialize(p);
   assert.deepEqual([parse(old).curved, parse(old).bends], [false, {}]);
-  assert.deepEqual(parse({ ...old, bends: { "1-2": 7, "1-9": 1 } }).bends, {});
+  assert.deepEqual(parse({ ...old, bends: { "1-2": 70, "1-9": 1 } }).bends, {});
+});
+
+test("a line goes around other territories, and stays where it's put", () => {
+  const p = newProject({ width: 600, height: 400 });
+  rect(p.grid, 20, 50, 60, 100, 1);
+  rect(p.grid, 60, 40, 200, 110, 2);
+  rect(p.grid, 200, 50, 240, 100, 3);
+  p.links = [[1, 3]];
+  const line = () => connectionLines(p, measure(p))[0];
+  assert.ok(!codes(p).includes("hidden-line"));
+  assert.notEqual(line().bend, 0);
+
+  p.bends = { "1-3": 1 };
+  assert.ok(line().bend >= 1 && !codes(p).includes("hidden-line"));
+  p.bends = { "1-3": 0 };
+  assert.equal(line().bend, 0);
+  assert.ok(codes(p).includes("hidden-line"), "a line that has to be straight can't get around it");
+
+  p.ends = { "1-3": [90, 230, 430, 230] };
+  p.bends = { "1-3": bendTo(p.ends["1-3"], [260, 300]) };
+  const { ends, points } = line();
+  assert.ok(Math.abs(ends[1] - 200) < 3 && Math.abs(ends[3] - 200) < 3, "ends snap to the coast");
+  assert.ok(Math.abs(Math.max(...points.map((q) => q[1])) - 270) < 6);
+  assert.deepEqual(parse(JSON.parse(JSON.stringify(serialize(p)))).ends, p.ends);
+  assert.deepEqual(parse({ ...serialize(p), ends: { "1-3": [1, 2, "x", 4] } }).ends, {});
 });
 
 test("the details file uses the API's commands, with bonuses made before they're filled", () => {

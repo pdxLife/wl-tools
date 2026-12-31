@@ -1,6 +1,6 @@
 import { bonusColor, suggestGroups, suggestValue } from "./bonuses.js";
 import { check } from "./checks.js";
-import { BOX, connectionLines, inkOn, linkKey, measure, nameOf, nextTo, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
+import { BOX, bendTo, connectionLines, inkOn, linkKey, measure, nameOf, nextTo, onOutline, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, random, replaceAll } from "./grid.js";
 import { generate, mostTerritories } from "./generate.js";
 import { letter } from "./lettering.js";
@@ -22,7 +22,7 @@ const STEPS = {
   },
   connections: {
     tip: "Territories that touch are connected already. Add the connections over water or wasteland: they're drawn as yellow lines, so players can see them.",
-    tools: [["link", "Connect", "Click two territories to connect them. Click the same two again to remove the connection. Click a line to change its shape."]],
+    tools: [["link", "Connect", "Click two territories to connect them. Click the same two again to remove the connection. Click a line to move it or change its shape."]],
   },
   bonuses: {
     tip: "A bonus pays income to whoever holds all its territories. Bonuses of 3 to 7 territories work best, in different sizes. A usual income is the number of territories minus 1.",
@@ -45,7 +45,7 @@ let step = "land", tool = "outline";
 let shape = null, boxes = new Map(), words = { words: [], missing: [] }, problems = [];
 let view = { x: 0, y: 0, w: 1, h: 1 };
 let undos = [], redos = [];
-let selected = null, activeBonus = null, first = null, lit = new Set();
+let selected = null, activeBonus = null, first = null, activeLine = null, lit = new Set();
 let space = false;
 
 function el(name, attrs = {}, parent) {
@@ -72,7 +72,7 @@ function dropMissing() {
   for (const id of Object.keys(P.names)) if (!there.has(Number(id))) delete P.names[id];
   P.links = P.links.filter((l) => l.every((id) => there.has(id)));
   const keys = new Set(P.links.map(([a, b]) => linkKey(a, b)));
-  for (const key of Object.keys(P.bends)) if (!keys.has(key)) delete P.bends[key];
+  for (const own of [P.bends, P.ends]) for (const key of Object.keys(own)) if (!keys.has(key)) delete own[key];
   for (const b of P.bonuses) b.ids = b.ids.filter((id) => there.has(id));
 }
 
@@ -163,6 +163,30 @@ function drawOutlines(outlines) {
   }
 }
 
+function drawLines() {
+  $("links").textContent = "";
+  for (const { points, pass } of connectionLines(P, shape)) el("polyline", { points: points.join(" "), class: pass ? "link pass" : "link" }, $("links"));
+  drawHandles();
+}
+
+function drawHandles() {
+  $("handles").textContent = "";
+  const line = step === "connections" && shape && connectionLines(P, shape).find((l) => linkKey(l.a, l.b) === activeLine);
+  if (!line) return;
+  const { ends: [x1, y1, x2, y2], points } = line, middle = points.length > 2 ? points[points.length >> 1] : [(x1 + x2) / 2, (y1 + y2) / 2];
+  const r = (7 * view.w) / $("map").clientWidth;
+  for (const [part, [cx, cy]] of [["middle", middle], ["from", [x1, y1]], ["to", [x2, y2]]]) el("circle", { cx, cy, r, class: `handle ${part}`, "data-part": part }, $("handles"));
+}
+
+function moveLine(part, p) {
+  const line = connectionLines(P, shape).find((l) => linkKey(l.a, l.b) === activeLine), ends = [...line.ends];
+  if (part === "from") ends.splice(0, 2, ...onOutline(shape.outlines.get(line.a), p));
+  if (part === "to") ends.splice(2, 2, ...onOutline(shape.outlines.get(line.b), p));
+  P.ends = { ...P.ends, [activeLine]: ends };
+  P.bends = { ...P.bends, [activeLine]: part === "middle" ? bendTo(ends, p) : line.bend };
+  drawLines();
+}
+
 function drawAll() {
   const [w, h] = P.size;
   for (const id of ["sea", "picture"]) $(id).setAttribute("width", w), $(id).setAttribute("height", h);
@@ -181,8 +205,7 @@ function drawAll() {
     if (on.has(id) || lit.has(id)) $("lands").append(p);
   }
 
-  $("links").textContent = "";
-  for (const { points, pass } of connectionLines(P, shape)) el("polyline", { points: points.join(" "), class: pass ? "link pass" : "link" }, $("links"));
+  drawLines();
 
   $("labels").textContent = "";
   for (const [id, c] of shape.spots) {
@@ -223,7 +246,7 @@ function showPicture() {
 function setStep(name) {
   step = name;
   lit = new Set();
-  selected = first = null;
+  selected = first = activeLine = null;
   for (const b of $("steps").children) {
     b.classList.toggle("on", b.dataset.step === name);
     if (b.dataset.step === name) b.setAttribute("aria-current", "step");
@@ -315,6 +338,19 @@ const bendNames = ([x1, y1, x2, y2]) => {
   return [[0, "Straight"], [1, first ? one : other], [-1, first ? other : one]];
 };
 const setBend = (a, b, bend) => change(() => (P.bends = { ...P.bends, [linkKey(a, b)]: bend }));
+const letGo = (a, b) => change(() => {
+  P.bends = { ...P.bends };
+  P.ends = { ...P.ends };
+  delete P.bends[linkKey(a, b)];
+  delete P.ends[linkKey(a, b)];
+});
+const LINE_HELP = "Drag its ends along the coast, or its middle to bend it. Click it again for the next shape.";
+
+function pickLine(a, b) {
+  activeLine = linkKey(a, b);
+  light([a, b]);
+  hint(LINE_HELP);
+}
 
 function nextShape(p) {
   const reach = (8 * view.w) / $("map").clientWidth;
@@ -326,7 +362,8 @@ function nextShape(p) {
   const [near] = connectionLines(P, shape).map((l) => ({ ...l, off: off(l) })).filter((l) => l.off <= reach).sort((a, b) => a.off - b.off);
   if (!near) return false;
   const { a, b, ends, bend } = near, shapes = bendNames(ends);
-  const [next, name] = shapes[(shapes.findIndex(([v]) => v === bend) + 1) % 3];
+  if (activeLine !== linkKey(a, b)) return pickLine(a, b), true;
+  const [next, name] = shapes[(shapes.findIndex(([v]) => v === Math.sign(bend)) + 1) % 3];
   setBend(a, b, next);
   hint(`${nameOf(P, a)} – ${nameOf(P, b)}: ${name.toLowerCase()}. Click again for the next shape.`);
   return true;
@@ -334,7 +371,7 @@ function nextShape(p) {
 
 function renderLinks() {
   const lines = new Map(connectionLines(P, shape).map((l) => [linkKey(l.a, l.b), l]));
-  const kinds = new Set([...lines.values()].map((l) => l.bend !== 0));
+  const kinds = new Set([...lines.keys()].map((key) => (key in P.bends ? P.bends[key] !== 0 : P.curved)));
   $("allLines").value = kinds.size > 1 ? "" : (kinds.size ? kinds.has(true) : P.curved) ? "round" : "straight";
   $("linkCount").textContent = P.links.length || "";
   $("linkList").replaceChildren(...P.links.map(([a, b]) => {
@@ -342,12 +379,16 @@ function renderLinks() {
     remove.setAttribute("aria-label", `Remove the connection between ${nameOf(P, a)} and ${nameOf(P, b)}`);
     remove.onclick = () => change(() => (P.links = P.links.filter((l) => !(l[0] === a && l[1] === b))));
     const show = html("button", { type: "button", className: "link-btn text", textContent: `${nameOf(P, a)} – ${nameOf(P, b)}` });
-    show.onclick = () => light([a, b]);
+    show.onclick = () => pickLine(a, b);
     const { ends, bend } = lines.get(linkKey(a, b));
-    const look = html("select", {}, ...bendNames(ends).map(([value, textContent]) => html("option", { value, textContent })));
-    look.value = bend;
+    const look = html("select", {}, ...[["auto", "Automatic"], ...bendNames(ends)].map(([value, textContent]) => html("option", { value, textContent })));
+    look.value = linkKey(a, b) in P.bends ? Math.sign(bend) : "auto";
     look.setAttribute("aria-label", `Line between ${nameOf(P, a)} and ${nameOf(P, b)}`);
-    look.onchange = () => setBend(a, b, Number(look.value));
+    look.onchange = () => {
+      activeLine = linkKey(a, b);
+      if (look.value === "auto") letGo(a, b);
+      else setBend(a, b, Number(look.value));
+    };
     return html("li", {}, show, look, remove);
   }));
   if (!P.links.length) $("linkList").replaceChildren(html("li", { className: "muted", textContent: "None yet." }));
@@ -429,6 +470,7 @@ function light(ids) {
 
 function applyView() {
   $("map").setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+  if (P) drawHandles();
 }
 
 function fit() {
@@ -532,9 +574,11 @@ function click(p, target) {
   }
   if (tool === "look") return light([]);
   if (tool === "bonus") return clickBonus(id, target);
-  if (tool === "link" && !first && !isTerritory(id) && nextShape(p)) return;
+  if (tool === "link" && !first && (target.dataset.part || !isTerritory(id)) && nextShape(p)) return;
+  activeLine = null;
   if (!isTerritory(id)) {
     selected = first = null;
+    lit = new Set();
     drawAll();
     return renderPanels();
   }
@@ -614,6 +658,7 @@ function setupPointer() {
     if (BRUSHES.includes(tool) || LINES.includes(tool)) return startStroke(p);
     const piece = tool === "bonus" && e.target.closest(".bonus-box, .word");
     press = { x: e.clientX, y: e.clientY, p, target: e.target };
+    if (e.target.dataset.part) drag = { part: e.target.dataset.part, moved: false };
     if (piece) drag = { piece, start: p, key: piece.dataset.bonus ?? piece.dataset.key, word: !piece.dataset.bonus, moved: false };
   });
   svg.addEventListener("pointermove", (e) => {
@@ -635,6 +680,10 @@ function setupPointer() {
       if (drag) drag.moved = true;
       else pan = { x: press.x, y: press.y, vx: view.x, vy: view.y };
     }
+    if (drag?.moved && drag.part) {
+      if (!before) begin();
+      return moveLine(drag.part, p);
+    }
     if (drag?.moved) {
       const at = drag.word ? words.words.find((w) => String(w.key) === drag.key) : boxes.get(Number(drag.key));
       drag.to = [Math.round(at.x + p[0] - drag.start[0]), Math.round(at.y + p[1] - drag.start[1])];
@@ -655,6 +704,7 @@ function setupPointer() {
     const wasPan = pan, wasDrag = drag, wasPress = press;
     pan = drag = press = null;
     if (action) return endStroke();
+    if (wasDrag?.moved && wasDrag.part) return before && commit();
     if (wasDrag?.moved) {
       const { key, word, to } = wasDrag;
       return change(() => {
@@ -685,6 +735,7 @@ function fillWith(made) {
   P.names = Object.fromEntries(Object.entries(made.names).map(([id, name]) => [Number(id) + first, name]));
   P.links = made.links.map((l) => l.map((id) => id + first));
   P.bends = {};
+  P.ends = {};
   P.name ||= made.title;
   P.titleAt = null;
   P.bonuses = [];
@@ -739,6 +790,7 @@ function setupPanels() {
   $("allLines").onchange = () => change(() => {
     P.curved = $("allLines").value === "round";
     P.bends = {};
+    P.ends = {};
   });
   $("zoomIn").onclick = () => zoom(1.5);
   $("zoomOut").onclick = () => zoom(1 / 1.5);

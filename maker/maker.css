@@ -44,6 +44,8 @@ input[type="range"] { accent-color: var(--accent); }
 .terr.lit { stroke: #dc2626; stroke-width: 3.4; }
 .link { fill: none; stroke-linejoin: round; stroke: #e0b800; stroke-width: 2; }
 .link.pass { stroke-width: 5; }
+.handle { fill: #fff; stroke: #4338ca; stroke-width: 2; vector-effect: non-scaling-stroke; cursor: move; }
+.handle.middle { fill: #e0b800; }
 #links, #labels, #cursor, #stroke { pointer-events: none; }
 .label { font: 600 9px Inter, system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; fill: #111827; paint-order: stroke; stroke: rgb(255 255 255 / 0.8); stroke-width: 2.4px; }
 .label.army { font-size: 11px; font-weight: 700; }
