@@ -3,6 +3,7 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 
 .map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.btn.danger { color: var(--danger); }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .setup .grow { flex: 1 1 240px; }
 .row-actions.first { margin-top: 0; margin-bottom: 10px; }
