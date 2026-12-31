@@ -1085,6 +1085,7 @@ async function open(project, image) {
   redos = [];
   activeBonus = null;
   $("start").hidden = $("lede").hidden = true;
+  $("showStart").hidden = false;
   $("editor").hidden = false;
   $("saved").textContent = "Saved in this browser.";
   showGenerator();
@@ -1153,6 +1154,7 @@ function toast(text, undo) {
 
 function showStart() {
   $("start").hidden = $("lede").hidden = false;
+  $("showStart").hidden = true;
   $("editor").hidden = !P;
   $("newName").focus();
   window.scrollTo({ top: 0 });

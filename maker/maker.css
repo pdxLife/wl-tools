@@ -21,7 +21,8 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 
 .step-tip span { white-space: pre-line; }
 
-.title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.title-row .row-actions { margin: 0; }
 .guide { position: fixed; top: 0; right: 0; bottom: 0; z-index: 12; width: 380px; overflow-y: auto; padding: 0 18px 24px; background: var(--surface); border-left: 1px solid var(--line-2); box-shadow: var(--shadow); font-size: 14px; line-height: 1.6; }
 .guide-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 0; background: var(--surface); }
 .guide-head h2 { margin: 0; }
