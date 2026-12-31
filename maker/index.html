@@ -19,7 +19,7 @@
 <main>
   <header class="page-head">
     <h1>Map maker</h1>
-    <p class="lede" id="lede">Make a map for War.app without any drawing software. Generate one, start from real countries, draw the land or trace a picture, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
+    <p class="lede" id="lede">Make a map for War.app without any drawing software. Generate one, start from real countries or a fantasy world, draw the land or trace a picture, divide it into territories, group them into bonuses, then export the files War.app needs. Your maps stay in this browser: nothing is uploaded.</p>
   </header>
 
   <section class="card" id="start" hidden>
@@ -32,6 +32,7 @@
             <option value="empty">An empty map or a picture</option>
             <option value="generated">A generated map</option>
             <option value="borders">Real borders</option>
+            <option value="azgaar">A fantasy world</option>
           </select>
         </label>
         <label>Size
@@ -53,6 +54,44 @@
         <label id="newContinentsRow">Continents <input type="number" id="newContinents" min="2" max="5" value="3" required></label>
         <label data-start="borders">Divided into
           <select id="newMode"></select>
+        </label>
+        <label data-start="azgaar">Land
+          <select id="newLand">
+            <option value="">Surprise me</option>
+            <option value="pangea">One continent</option>
+            <option value="continents">Several continents</option>
+            <option value="oldWorld">Continents close together</option>
+            <option value="mediterranean">Land around a sea</option>
+            <option value="highIsland">One large island</option>
+            <option value="archipelago">Many islands</option>
+          </select>
+        </label>
+        <label data-start="azgaar">Countries <input type="number" id="newStates" min="2" max="30" placeholder="Auto"></label>
+        <label data-start="azgaar">Country sizes
+          <select id="newSizes">
+            <option value="">Natural</option>
+            <option value="even">Similar</option>
+            <option value="mixed">Very different</option>
+          </select>
+        </label>
+        <label data-start="azgaar">Names
+          <select id="newNames">
+            <option value="">Surprise me</option>
+            <option value="european">European</option>
+            <option value="english">English</option>
+            <option value="oriental">Asian and Middle Eastern</option>
+            <option value="antique">Ancient</option>
+            <option value="highFantasy">Fantasy: elves and dwarves</option>
+            <option value="darkFantasy">Dark fantasy</option>
+            <option value="world">From all over the world</option>
+          </select>
+        </label>
+        <label data-start="azgaar">High mountains
+          <select id="newMountains">
+            <option value="land">Part of the territories</option>
+            <option value="pass">Wasteland with one pass</option>
+            <option value="closed">Wasteland nobody can cross</option>
+          </select>
         </label>
         <label id="newCountRow">Territories <input type="number" id="newCount" min="20" max="300" value="100" required></label>
       </div>
@@ -78,8 +117,28 @@
           <p class="small">You get a whole map with real names, connections over water and bonuses. Borders are simplified, come from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> and aren't a political statement. Crimea is part of Ukraine here; elsewhere the data mostly shows who controls an area.</p>
         </div>
       </div>
+      <div class="picker" data-start="azgaar">
+        <div class="row-actions">
+          <button class="btn primary" id="useWorld" hidden>Use this world</button>
+          <button type="button" class="btn primary" id="makeWorld">Make a world</button>
+          <button type="button" class="btn" id="anotherWorld" hidden>Another one</button>
+          <button type="button" class="btn" id="changeWorld" hidden>Change it</button>
+          <span class="small" id="worldWait" role="status"></span>
+        </div>
+        <div id="worldBox" hidden>
+          <div class="picker-map fantasy"><svg id="fantasyWorld" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The fantasy world: click countries to leave them out"></svg></div>
+          <p class="picked" id="worldCount" role="status"></p>
+          <p class="small">Click a country to leave it out. It becomes unused land, and the map zooms in on the rest.</p>
+        </div>
+        <p class="small">Worlds are made by <a href="https://azgaar.github.io/Fantasy-Map-Generator/" target="_blank" rel="noopener">Azgaar's Fantasy Map Generator</a>, which lets you <a href="https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Policy" target="_blank" rel="noopener">use its maps</a> for anything. This page has its own copy, so nothing leaves your computer.</p>
+        <details class="small">
+          <summary>I already have a world from Azgaar's page</summary>
+          <p>There, open the menu with the arrow at the top left and choose <b>Export</b>. Under "Export to JSON", choose <b>Full</b> and save the file. Then choose it here.</p>
+          <label>World file <input type="file" id="newFile" accept=".json,application/json"></label>
+        </details>
+      </div>
       <p class="small" data-start="empty">With a picture, the map takes its proportions. The picture is only a guide and never becomes part of the map, but what you trace from it does, so only trace pictures you made or may reuse.</p>
-      <div class="row-actions"><button class="btn primary">Start</button></div>
+      <div class="row-actions" id="startButton"><button class="btn primary">Start</button></div>
     </form>
   </section>
 
@@ -97,6 +156,8 @@
       <div class="toolbar">
         <div class="chips" id="tools" role="group" aria-label="Tool"></div>
         <label class="check" id="brushRow">Brush <input type="range" id="brush" min="4" max="120" step="2" value="30"></label>
+        <label class="check" id="naturalRow"><input type="checkbox" id="natural" checked> Natural coast</label>
+        <label class="check" id="divideNewRow" hidden><input type="checkbox" id="divideNew"> Divide into territories</label>
         <span class="spacer"></span>
         <button type="button" class="btn" id="undo" disabled>Undo<kbd id="undoKey">Ctrl+Z</kbd></button>
         <button type="button" class="btn" id="redo" disabled>Redo<kbd id="redoKey">Ctrl+Y</kbd></button>
@@ -117,6 +178,7 @@
           <g id="links"></g>
           <g id="words"></g>
           <g id="labels"></g>
+          <g id="handles"></g>
           <g id="boxes"></g>
           <path id="stroke"/>
           <circle id="cursor" r="0"/>
@@ -162,7 +224,7 @@
         <h2>Fit the regions</h2>
         <label class="range"><span class="between">Territories <output id="fitCountOut"></output></span> <input type="range" id="fitCount" min="20" max="300"></label>
         <label class="range"><span class="between">Joining and splitting</span> <input type="range" id="fitEven" min="0" max="100" step="10" aria-describedby="fitEnds">
-          <span class="between small" id="fitEnds"><span>Real regions</span><span>Even sizes</span></span></label>
+          <span class="between small" id="fitEnds"><span id="fitReal">Real regions</span><span>Even sizes</span></span></label>
         <p class="small" id="fitResult" role="status"></p>
         <p class="small">Moving a slider makes the map again. It replaces everything you've drawn, renamed, connected or grouped. Undo brings it back.</p>
       </section>
@@ -198,11 +260,20 @@
       <section class="card" data-panel="territories">
         <div class="card-head"><h2>Names</h2><span class="small" id="nameCount"></span></div>
         <p class="small" id="nameHelp">Press Enter to go to the next one.</p>
+        <p class="row-actions"><button type="button" class="btn" id="nameRest" hidden></button></p>
         <ol class="names" id="names"></ol>
       </section>
 
       <section class="card" data-panel="connections">
         <div class="card-head"><h2>Over water and wasteland</h2><span class="small" id="linkCount"></span></div>
+        <label class="all-lines">All lines
+          <select id="allLines">
+            <option value="" hidden>Mixed</option>
+            <option value="straight">Straight</option>
+            <option value="round">Round</option>
+          </select>
+        </label>
+        <p class="small">Applies to new lines too. Lines go around other territories where they can. To move one, click it here or on the map, then drag its ends or middle.</p>
         <ul class="note-list" id="linkList"></ul>
       </section>
 
@@ -271,6 +342,9 @@
     <p class="small">Maps are kept in this browser only. Save a project file to keep a copy or move a map to another computer.</p>
   </section>
 </main>
+<div id="worldTools" class="world-tools">
+  <div class="world-bar"><span>Change the world with Azgaar's tools: open the menu with the arrow at the top left.</span><button type="button" class="btn primary" id="doneWorld">Done</button></div>
+</div>
 <div class="toast" id="toast" role="status" hidden><span></span><button type="button" class="btn">Undo</button></div>
 <script type="module" src="app.js"></script>
 </body>

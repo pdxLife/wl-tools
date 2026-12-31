@@ -1,0 +1,11 @@
+import{z as e}from"./options-model-g1quuUeT.js";import{c as t,pt as n,t as r}from"./layers-BfH8EJ-D.js";import{t as i}from"./dialog-BGHaf-ct.js";import{C as a,H as o,v as s}from"./app-qdxBEmce.js";import{t as c}from"./toasts-BWfgyVDa.js";import{i as l}from"./index-GMZ7MzOX.js";import{i as u}from"./node-utils-C6c-U09T.js";var d=`provincesRegeneration`;function f(){let e=pack.states.filter(e=>e.i&&!e.removed).sort((e,t)=>e.name.localeCompare(t.name)),t=e=>pack.provinces.filter(t=>t.i&&!t.removed&&t.state===e).length;for(let{i:t,coa:r}of e)r&&n.trigger(`stateCOA${t}`,r);let r=e.map(({i:e,name:n,fullName:r,color:i})=>`<div data-tip="${r||n}">
+      ${o(`${d}State${e}`,` <fill-box fill="${i}" disabled></fill-box>
+        <svg class="coaIcon" viewBox="0 0 200 200"><use href="#stateCOA${e}"></use></svg>${n} (${t(e)})`,`value="${e}" checked`)}
+    </div>`),i=u(d);i.innerHTML=`
+    <p style="margin-top: 0">${l(`Select states to regenerate provinces for. Locked provinces will remain as they are`)}</p>
+    <div style="margin-bottom: 0.4em">
+      ${o(`${d}All`,`<b>${l(`All states`)}</b>`)}
+    </div>
+    <div class="stateList" style="width: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 0.3em">
+      ${r.join(``)||l(`No states to regenerate provinces for`)}
+    </div>`;let a=u(`${d}All`),s=Array.from(i.querySelectorAll(`.stateList input`)),c=()=>{let e=s.filter(e=>e.checked).length;a.checked=e===s.length,a.indeterminate=e>0&&e<s.length};c(),a.addEventListener(`change`,()=>{for(let e of s)e.checked=a.checked});for(let e of s)e.addEventListener(`change`,c)}function p(){let n=u(d).querySelectorAll(`.stateList input:checked`),o=Array.from(n,e=>Number(e.value));if(!o.length)return void c(l(`Please select at least one state`),`error`);e.regenerate(!0,o),t(),r.draw(`borders`,`provinces`,`labels`,`emblems`),s(),a(),i.close(d)}var m={open:function(){options.app.mode||(i.destroy(d),u(`dialogs`).insertAdjacentHTML(`beforeend`,`<div id="${d}" class="dialog"></div>`),f(),i.open(d,{title:l(`Regenerate Provinces`),width:`32em`,maxHeight:600,position:{my:`center`,at:`center`,of:`svg`},buttons:[{label:l(`Regenerate`),onClick:p},{label:l(`Close`),onClick:()=>{i.close(d)}}]}))}};export{m as ProvincesRegeneration};

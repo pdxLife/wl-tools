@@ -3,10 +3,11 @@ import { ROOM } from "./checks.js";
 import { linkName, measure } from "./export.js";
 import { waterLinks, widenContacts } from "./generate.js";
 import { besideWaste, findPasses, raiseWalls, settleSides, withoutPass } from "./wastes.js";
-import { CELL, LAND, SEA, WASTE, census, centres, createGrid, divide, eachNear, isTerritory, patches } from "./grid.js";
+import { CELL, LAND, SEA, WASTE, census, centres, createGrid, decode, divide, eachNear, isTerritory, patches } from "./grid.js";
 
 export const MODES = { fitted: "Regions, fitted to a number", regions: "Regions as they are", countries: "Whole countries" };
 export const MOST_REGIONS = 1000;
+export const LAKE = 65533;
 const RAD = Math.PI / 180;
 
 // Regions hold rings of [longitude, latitude], the largest part's outline first. Neighbours share their border points.
@@ -105,6 +106,27 @@ function tidy(grid, smallest, hole, lakes) {
     const beside = [...votes].filter(([v]) => isTerritory(v)).sort((a, b) => b[1] - a[1])[0];
     if (own && !beside && votes.has(LAND)) for (const i of p.cells) cells[i] = LAND;
     else if (own || beside) for (const i of p.cells) cells[i] = beside?.[0] ?? SEA;
+  }
+}
+
+// Keeps each territory in one piece: a loose part goes to the neighbour it shares the longest border with, from its own
+// country if there is one. Islands that touch no other territory stay.
+function mendSplits(grid, land) {
+  const { cells } = grid;
+  for (let round = 0; round < 12; round++) {
+    const { list } = patches(grid, isTerritory), largest = new Map(), moved = new Set();
+    for (const p of list) if (p.cells.length > (largest.get(p.value)?.cells.length ?? 0)) largest.set(p.value, p);
+    for (const p of list.filter((q) => largest.get(q.value) !== q).sort((a, b) => a.cells.length - b.cells.length)) {
+      if (moved.has(p.value)) continue;
+      const votes = new Map();
+      for (const i of p.cells) eachNear(grid, i, (j) => cells[j] !== p.value && isTerritory(cells[j]) && votes.set(cells[j], (votes.get(cells[j]) ?? 0) + 1));
+      const home = (v) => (land.get(v).country === land.get(p.value).country ? 1 : 0);
+      const [to] = [...votes].sort((a, b) => home(b[0]) - home(a[0]) || b[1] - a[1])[0] ?? [];
+      if (to === undefined) continue;
+      for (const i of p.cells) cells[i] = to;
+      moved.add(to);
+    }
+    if (!moved.size) return;
   }
 }
 
@@ -410,14 +432,41 @@ export function fromBorders(borders, { codes, mode, territories = 100, evenness 
     if (mode !== "countries" || !j) land.set(land.size + 1, { name: mode === "countries" ? shortName(country) : r.name, group: r.group, country });
     fillRings(grid, place(flat[k][j]), outlying.has(flat[k][j][0]) ? LAND : land.size);
   }));
-  const count = cells.reduce((s, v) => s + (isTerritory(v) ? 1 : 0), 0);
-  const typical = count / (mode === "fitted" ? territories : land.size);
   const water = { ...grid, cells: new Uint16Array(cells.length) };
   for (const ring of borders.lakes) fillRings(water, place([project(ring)]), 1);
+  const areas = wastes.map(({ index, pass }) => ({ name: borders.wastes[index].name, pass, outlines: borders.wastes[index].outlines.map(project).filter(Boolean).map((ring) => place([ring])[0]) }));
+  return { width, height, ...finish(grid, land, { water, areas, mode, territories, limits, join }, rand), title: titleOf(chosen) };
+}
+
+// A world from azgaar.js, already drawn on a grid of the map's size.
+export function fromWorld({ width, height, countries, regions, cells, ranges, title }, { territories = 100, evenness = 50, mountains = "land" }, rand = Math.random) {
+  const grid = createGrid(width, height), water = createGrid(width, height);
+  grid.cells = decode(cells, grid.cells.length);
+  grid.cells.forEach((v, i) => v === LAKE && ((water.cells[i] = 1), (grid.cells[i] = LAND)));
+  const homes = countries.map((name) => ({ name }));
+  const land = new Map(regions.map(([name, country], k) => [k + 1, { name, country: homes[country] }]));
+  const areas = mountains === "land" ? [] : rangeAreas(grid, land, decode(ranges, grid.cells.length), mountains === "pass");
+  return { width, height, ...finish(grid, land, { water, areas, mode: "fitted", territories, limits: limitsFor(evenness), mend: true }, rand), title };
+}
+
+function rangeAreas({ cells }, land, marks, pass) {
+  const areas = [], most = [];
+  marks.forEach((k, i) => {
+    if (!k) return;
+    areas[k - 1] ??= { pass, mask: new Uint16Array(cells.length) };
+    areas[k - 1].mask[i] = 1;
+    if (isTerritory(cells[i])) (most[k - 1] ??= new Map()).set(cells[i], (most[k - 1].get(cells[i]) ?? 0) + 1);
+  });
+  return areas.flatMap((a, k) => (most[k] ? [{ ...a, name: `the mountains in ${land.get([...most[k]].sort((p, q) => q[1] - p[1])[0][0]).country.name}` }] : []));
+}
+
+function finish(grid, land, { water, areas, mode, territories, limits, join = false, mend = false }, rand) {
+  const { cells } = grid;
+  const count = cells.reduce((s, v) => s + (isTerritory(v) ? 1 : 0), 0);
+  const typical = count / (mode === "fitted" ? territories : land.size);
   const lakes = new Uint8Array(cells.length);
   for (const { value, cells: patch } of patches(water).list) if (value && patch.length > Math.max(60, typical * 0.15)) for (const i of patch) if (cells[i] !== SEA) (cells[i] = SEA), (lakes[i] = 1);
 
-  const areas = wastes.map(({ index, pass }) => ({ name: borders.wastes[index].name, pass, outlines: borders.wastes[index].outlines.map(project).filter(Boolean).map((ring) => place([ring])[0]) }));
   let walls = null;
   if (areas.length) {
     const before = new Map();
@@ -427,17 +476,21 @@ export function fromBorders(borders, { codes, mode, territories = 100, evenness 
   }
 
   tidy(grid, mode === "regions" ? 12 : Math.max(12, typical * 0.06), Math.min(400, typical * 0.4), lakes);
+  if (mend) mendSplits(grid, land);
   if (mode === "fitted") joinRegions(grid, land, territories, limits);
   if (mode !== "regions") {
     for (let round = 0; round < 5; round++) {
       if (mode === "fitted") splitLargest(grid, land, territories, rand);
       if (join && !round) joinCountries(grid, land, typical, mode === "fitted" ? territories : Infinity, limits.large);
+      if (mend) mendSplits(grid, land);
       makeRoom(grid, land);
       if (mode !== "fitted" || census(grid).area.size >= territories) break;
     }
     tidy(grid, 12, 12, lakes);
     widenContacts(grid);
+    if (mend) mendSplits(grid, land);
     dropTight(grid);
+    if (mend) mendSplits(grid, land);
   }
   nameParts(grid, land);
 
@@ -451,11 +504,11 @@ export function fromBorders(borders, { codes, mode, territories = 100, evenness 
   const links = waterLinks(grid, shape, passes);
   const noPass = walls ? withoutPass(grid, shape, walls, areas, links) : [];
   const next = neighbours(shape.ids, shape.touching, links.slice(passes.length));
-  const names = {}, taken = new Set();
+  const names = {}, taken = new Set(), homes = new Set([...land.values()].map((l) => l.country));
   const often = new Map();
   for (const { name } of byNumber.values()) often.set(name.toLowerCase(), (often.get(name.toLowerCase()) ?? 0) + 1);
   for (const [id, { name, country, also = [] }] of byNumber) {
-    const own = often.get(name.toLowerCase()) > 1 && chosen.length > 1 ? `${name} (${shortName(country)})` : name;
+    const own = often.get(name.toLowerCase()) > 1 && homes.size > 1 ? `${name} (${shortName(country)})` : name;
     const all = [own, ...new Set(also)];
     const full = listed(all.length > 4 ? [...all.slice(0, 3), `${all.length - 3} more`] : all);
     let title = full;
@@ -464,7 +517,7 @@ export function fromBorders(borders, { codes, mode, territories = 100, evenness 
     names[id] = title;
   }
   const bonuses = makeBonuses(shape, byNumber, next, mode === "countries", rand);
-  return { width, height, cells, count: shape.ids.length, names, links, noPass, bonuses, title: titleOf(chosen) };
+  return { cells, count: shape.ids.length, names, links, noPass, bonuses };
 }
 
 function titleOf(chosen) {

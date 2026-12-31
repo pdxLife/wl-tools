@@ -213,8 +213,8 @@ can open.
 
 ## Map maker (`maker/`)
 
-Makes a war.app map in the browser, for people who have never made one: generate one, start from real countries,
-draw the land or trace a picture, divide it into territories, connect them over water, group them into bonuses, check the
+Makes a war.app map in the browser, for people who have never made one: generate one, start from real countries
+or a fantasy world, draw the land or trace a picture, divide it into territories, connect them over water, group them into bonuses, check the
 result against war.app's rules, and export it.
 
 The map is a grid of 2 × 2 pixel cells (`maker/grid.js`), each holding a territory number, sea (0) or
@@ -223,6 +223,12 @@ unused land (65535). So territories can't overlap, and the ones that touch are f
 both neighbours. A territory's number is never given to another one, because war.app matches the
 details to a new drawing by number.
 
+- **Drawing land** (`maker/land.js`): what's painted or outlined gets bays and headlands when it's let go, unless **Natural
+  coast** is off. New sea stays inside what was drawn, so it can't reach untouched territories; very thin strokes stay
+  exact. **Add island** makes a random one, with a strait to land nearby. An island or outlined land stays unused, or is
+  divided at once into territories about as large as the map's others (**Divide into territories**). After an outline
+  that's an undo step of its own, only new land is divided, and strips too small for a territory join the one they touch.
+  **Divide land**, in the Territories step, divides one piece later.
 - **Generate a map** (`maker/generate.js`) fills the grid with one continent, several, islands or land
   around a sea, then divides it, connects it over water, groups it into bonuses and names it
   (`maker/names.js`). The coast is a rough shape plus noise, cut at the height that gives the wanted
@@ -243,12 +249,34 @@ details to a new drawing by number.
   instead joins countries that are too small, or under a quarter of the usual size, to each other, or
   else to the one with the longest shared border, and names the territory after them. In fitted maps it goes on until the number
   fits.
+- **A fantasy world** (`maker/fantasy.js`) is made by our own copy of
+  [Azgaar's Fantasy Map Generator](https://azgaar.github.io/Fantasy-Map-Generator/) in `azgaar/`, which runs hidden in a frame. The answers
+  become Azgaar's settings: a town, and so a province, for each territory, and a country for about 7. The page draws
+  the world itself; clicking a country leaves it out, as unused land. **Change it** (not on phones) shows Azgaar's own tools.
+  A Full JSON file from Azgaar's site works too (Export, "Export to JSON", tried with version 1.164.0); its other files and its `.map` files don't.
+  `maker/azgaar.js` draws the world on the grid once, with provinces as regions, then it goes through the same steps as real
+  borders, sliders included. Land of no country becomes unused land. A loose part of a territory goes to the neighbour it shares
+  the longest border with, from the same country if there is one, so only islands of its own lie apart (`mendSplits` in
+  `maker/world.js`). High mountains can become wasteland: peaks (height 70 or more, of 100) a few
+  steps apart are one range, and small ranges are left out. The project keeps the drawn world, not the file. Azgaar's
+  [policy](https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Policy) allows any use of the maps made there.
+- **The copy of Azgaar** (`azgaar/`, version 1.164.0, MIT) is built, so don't edit it. To update it, download the source of a release, run
+  `npm ci --ignore-scripts` in it, then `node maker/dev/azgaar.js <source folder>`, and set `VERSION` in `maker/fantasy.js`. That leaves out
+  coats of arms (some may only be used non-commercially), textures, other languages and visitor tracking, and blocks
+  connections to other sites, except for fonts. `maker/dev/azgaar-frame.js` keeps Azgaar's storage apart from ours, since its reset
+  clears everything, and tells the page when a world is ready. Azgaar logs errors about goods it can't place: their rules
+  are run as code, which the page doesn't allow, and maps don't use goods.
 - **Wastelands** (`maker/wastes.js`) are mountains and deserts nobody can cross, off until the map's creator
   ticks them. A whole range would swallow the countries in it, so each becomes a wall along the middle of
   its area. **One pass** adds a single connection over it, **Closed** none; a part of the map that would be
   cut off completely still gets one. If all the territories facing each other over a wall already touch, there's
   nothing for a pass to join, and the page says so. Land cut off by a wall becomes a territory of its own, or wasteland if
   it's small. On any map, **Paint wasteland** draws them by hand and **Connect** adds or removes a pass.
+- **Random name**, under each bonus and as a dice next to each territory's name, makes up a name that sounds like the
+  others on the map (`namesLike` in `maker/names.js`). A button above the list names all territories without one.
+  For a bonus, **Use "…"** offers the name more than half of its territories share, such as "Ardia" for "Northern Ardia" and
+  "Southern Ardia" (`sharedName`). Without one, a bonus of one territory, or one still called "Bonus N", is offered the
+  name of its largest territory.
 - **Suggest bonuses** groups neighbouring territories that have no bonus. The suggested income is the
   number of territories minus 1, or minus 2 from 6 territories up when at most 2 need defending, after
   the table in war.app's [wiki](https://war.app/wiki/Map_Making_Details).
@@ -261,7 +289,10 @@ details to a new drawing by number.
   territories over everything but the boxes, so names go on the sea, unused land or wasteland, in dark or
   light lettering to suit. They keep apart and go beside their own bonus's land where there's room. A name that would end up more
   than 50 px from it is left out, and the Bonuses step says how many are missing. A pass over
-  wasteland is drawn thicker than a line over water, since it's short.
+  wasteland is drawn thicker than a line over water, since it's short. Lines are straight or round, all of them or one
+  by one. A line starts at the nearest points of its two territories. If other territories would hide it, it looks for the
+  shortest line between their coasts that stays in view, rounder if needed (`route` in `maker/export.js`). Dragging its
+  ends or middle fixes it in place. Round lines are exported as short straight pieces.
 - **The details file** holds what the drawing can't: `{ "format": "wl-tools-map", "version": 1, "name",
   "commands" }`, where `commands` are those of war.app's
   [Set map details API](https://war.app/wiki/Set_map_details_API): `setTerritoryName`,

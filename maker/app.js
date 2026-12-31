@@ -1,27 +1,30 @@
 import { bonusColor, suggestGroups, suggestValue } from "./bonuses.js";
 import { check } from "./checks.js";
-import { BOX, connectionLines, inkOn, measure, nameOf, nextTo, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
+import { BOX, bendTo, connectionLines, inkOn, linkKey, linkName, measure, nameOf, nextTo, onOutline, placeBoxes, placeWords, shift, toDetails, toSvg } from "./export.js";
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, cut, diff, divide, fill, isTerritory, paint, random, replaceAll } from "./grid.js";
 import { generate, mostTerritories } from "./generate.js";
+import { addIsland, divideDrawn, divideLand, naturalCoast } from "./land.js";
 import { letter } from "./lettering.js";
 import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
+import { nameLike, namesLike, sharedName } from "./names.js";
 import { LIMITS, deleteProject, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
-import { fromBorders, listed } from "./world.js";
+import { chosenWorld, forgetWorld, setupFantasy } from "./fantasy.js";
+import { fromBorders, fromWorld, listed } from "./world.js";
 
 const $ = (id) => document.getElementById(id);
 const STEPS = {
   land: {
-    tip: "Draw where the land is. Outline it in one go or paint it, then clean up the coast. Tracing? Add your picture on the right first.",
-    tools: [["outline", "Outline land", "Draw around an area and let go: everything inside becomes land."], ["outlineSea", "Outline sea", "Draw around an area and let go: everything inside becomes sea."], ["paintLand", "Paint land", "Drag to add land."], ["paintSea", "Paint sea", "Drag to turn land into sea. This also removes territories."], ["fill", "Fill", "Click an enclosed stretch of sea to turn it into land, or unused land to turn it into sea."]],
+    tip: "Draw where the land is. Add islands, outline an area or paint it: the coasts come out natural. Tracing? Add your picture on the right first, and turn off Natural coast.",
+    tools: [["outline", "Outline land", "Draw around an area and let go: everything inside becomes land, or territories if you tick Divide into territories."], ["outlineSea", "Outline sea", "Draw around an area and let go: everything inside becomes sea."], ["island", "Add island", "Click the sea for a small island, or drag from its middle for a larger one. Undo and try again for another shape."], ["paintLand", "Paint land", "Drag to add land."], ["paintSea", "Paint sea", "Drag to turn land into sea. This also removes territories."], ["fill", "Fill", "Click an enclosed stretch of sea to turn it into land, or unused land to turn it into sea."]],
   },
   territories: {
     tip: "Divide the land into territories. Let the tool divide it for you on the right, or draw borders yourself. War.app needs at least 20; competitive maps usually have 80 to 150.",
-    tools: [["border", "Draw border", "Draw a line from edge to edge to cut the land in two. Click unused land to make it one territory."], ["grow", "Extend", "Start in a territory and drag over its neighbours to extend it."], ["new", "Paint new", "Drag over land to paint a new territory."], ["merge", "Merge", "Click a territory, then the one to add to it."], ["unuse", "Paint unused", "Drag to turn territory into unused land."], ["waste", "Paint wasteland", "Drag to make mountains or desert nobody can cross. Leave a gap, or use Connect in step 3, for a pass."], ["select", "Select", "Click a territory to name, split or remove it."]],
+    tools: [["border", "Draw border", "Draw a line from edge to edge to cut the land in two. Click unused land to make it one territory."], ["divideLand", "Divide land", "Click unused land to divide that piece into territories. Undo and click again for a different result."], ["grow", "Extend", "Start in a territory and drag over its neighbours to extend it."], ["new", "Paint new", "Drag over land to paint a new territory."], ["merge", "Merge", "Click a territory, then the one to add to it."], ["unuse", "Paint unused", "Drag to turn territory into unused land."], ["waste", "Paint wasteland", "Drag to make mountains or desert nobody can cross. Leave a gap, or use Connect in step 3, for a pass."], ["select", "Select", "Click a territory to name, split or remove it."]],
   },
   connections: {
     tip: "Territories that touch are connected already. Add the connections over water or wasteland: they're drawn as yellow lines, so players can see them.",
-    tools: [["link", "Connect", "Click two territories to connect them. Click the same two again to remove the connection."]],
+    tools: [["link", "Connect", "Click two territories to connect them. Click the same two again to remove the connection. Click a line to move it or change its shape."]],
   },
   bonuses: {
     tip: "A bonus pays income to whoever holds all its territories. Bonuses of 3 to 7 territories work best, in different sizes. A usual income is the number of territories minus 1.",
@@ -38,13 +41,14 @@ const STEPS = {
 };
 const BRUSHES = ["paintLand", "paintSea", "grow", "new", "unuse", "waste"];
 const LINES = ["outline", "outlineSea", "border"];
+const COASTS = ["outline", "outlineSea", "paintLand", "paintSea"];
 
 let P = null, picture = null;
 let step = "land", tool = "outline";
 let shape = null, boxes = new Map(), words = { words: [], missing: [] }, problems = [];
 let view = { x: 0, y: 0, w: 1, h: 1 };
 let undos = [], redos = [];
-let selected = null, activeBonus = null, first = null, lit = new Set();
+let selected = null, activeBonus = null, first = null, activeLine = null, lit = new Set();
 let space = false;
 
 function el(name, attrs = {}, parent) {
@@ -61,7 +65,7 @@ function html(name, props = {}, ...children) {
 }
 
 const meta = () => {
-  const { grid, id, nextId, exported, ...rest } = P;
+  const { grid, id, nextId, exported, world, ...rest } = P;
   return JSON.stringify(rest);
 };
 const newId = () => P.nextId++;
@@ -70,6 +74,8 @@ function dropMissing() {
   const there = new Set(P.grid.cells);
   for (const id of Object.keys(P.names)) if (!there.has(Number(id))) delete P.names[id];
   P.links = P.links.filter((l) => l.every((id) => there.has(id)));
+  const keys = new Set(P.links.map(([a, b]) => linkKey(a, b)));
+  for (const own of [P.bends, P.ends]) for (const key of Object.keys(own)) if (!keys.has(key)) delete own[key];
   for (const b of P.bonuses) b.ids = b.ids.filter((id) => there.has(id));
 }
 
@@ -160,6 +166,30 @@ function drawOutlines(outlines) {
   }
 }
 
+function drawLines() {
+  $("links").textContent = "";
+  for (const { points, pass } of connectionLines(P, shape)) el("polyline", { points: points.join(" "), class: pass ? "link pass" : "link" }, $("links"));
+  drawHandles();
+}
+
+function drawHandles() {
+  $("handles").textContent = "";
+  const line = step === "connections" && shape && connectionLines(P, shape).find((l) => linkKey(l.a, l.b) === activeLine);
+  if (!line) return;
+  const { ends: [x1, y1, x2, y2], points } = line, middle = points.length > 2 ? points[points.length >> 1] : [(x1 + x2) / 2, (y1 + y2) / 2];
+  const r = (7 * view.w) / $("map").clientWidth;
+  for (const [part, [cx, cy]] of [["middle", middle], ["from", [x1, y1]], ["to", [x2, y2]]]) el("circle", { cx, cy, r, class: `handle ${part}`, "data-part": part }, $("handles"));
+}
+
+function moveLine(part, p) {
+  const line = connectionLines(P, shape).find((l) => linkKey(l.a, l.b) === activeLine), ends = [...line.ends];
+  if (part === "from") ends.splice(0, 2, ...onOutline(shape.outlines.get(line.a), p));
+  if (part === "to") ends.splice(2, 2, ...onOutline(shape.outlines.get(line.b), p));
+  P.ends = { ...P.ends, [activeLine]: ends };
+  P.bends = { ...P.bends, [activeLine]: part === "middle" ? bendTo(ends, p) : line.bend };
+  drawLines();
+}
+
 function drawAll() {
   const [w, h] = P.size;
   for (const id of ["sea", "picture"]) $(id).setAttribute("width", w), $(id).setAttribute("height", h);
@@ -178,8 +208,7 @@ function drawAll() {
     if (on.has(id) || lit.has(id)) $("lands").append(p);
   }
 
-  $("links").textContent = "";
-  for (const { ends: [x1, y1, x2, y2], pass } of connectionLines(P, shape)) el("line", { x1, y1, x2, y2, class: pass ? "link pass" : "link" }, $("links"));
+  drawLines();
 
   $("labels").textContent = "";
   for (const [id, c] of shape.spots) {
@@ -220,7 +249,7 @@ function showPicture() {
 function setStep(name) {
   step = name;
   lit = new Set();
-  selected = first = null;
+  selected = first = activeLine = null;
   for (const b of $("steps").children) {
     b.classList.toggle("on", b.dataset.step === name);
     if (b.dataset.step === name) b.setAttribute("aria-current", "step");
@@ -245,7 +274,9 @@ function setTool(name) {
   first = null;
   for (const b of $("tools").children) b.classList.toggle("on", b.dataset.tool === name), b.setAttribute("aria-pressed", b.dataset.tool === name);
   $("brushRow").hidden = !BRUSHES.includes(name);
-  $("frame").classList.toggle("draws", BRUSHES.includes(name) || LINES.includes(name) || name === "fill");
+  $("naturalRow").hidden = !COASTS.includes(name);
+  $("divideNewRow").hidden = !["outline", "island"].includes(name);
+  $("frame").classList.toggle("draws", BRUSHES.includes(name) || LINES.includes(name) || ["fill", "island", "divideLand"].includes(name));
   $("frame").classList.toggle("placing", name === "bonus");
   $("cursor").setAttribute("r", 0);
   hint();
@@ -278,9 +309,14 @@ function renderPanels() {
 function renderFit() {
   $("fitCount").value = $("fitCountOut").textContent = P.fit.territories;
   $("fitEven").value = P.fit.evenness;
+  $("fitReal").textContent = P.fit.mountains ? "Azgaar's provinces" : "Real regions";
   const n = shape.ids.length;
   $("fitResult").textContent = n === P.fit.territories ? "" : `The map has ${n} now.`;
 }
+
+const DICE = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"/></svg>';
+const namesInUse = () => [...Object.values(P.names), ...P.bonuses.map((b) => b.name)];
+const unnamed = () => shape.ids.filter((id) => !P.names[id]?.trim());
 
 function renderNames() {
   const list = $("names");
@@ -290,32 +326,96 @@ function renderNames() {
     list.replaceChildren(...shape.ids.map((id) => {
       const input = html("input", { type: "text", maxLength: 80, autocomplete: "off", spellcheck: false });
       input.setAttribute("aria-label", `Name of territory ${id}`);
-      const li = html("li", {}, html("span", { className: "no", textContent: id }), input);
+      const dice = html("button", { type: "button", className: "icon-btn dice", title: "Random name", innerHTML: DICE });
+      dice.setAttribute("aria-label", `Random name for territory ${id}`);
+      const li = html("li", {}, html("span", { className: "no", textContent: id }), input, dice);
       li.dataset.id = id;
       return li;
     }));
   }
   for (const li of list.children) {
-    const id = Number(li.dataset.id), input = li.lastChild;
+    const id = Number(li.dataset.id), input = li.querySelector("input");
     if (document.activeElement !== input || input.value.trim() === (P.names[id] ?? "")) input.value = P.names[id] ?? "";
     li.classList.toggle("on", id === selected);
   }
-  const named = shape.ids.filter((id) => P.names[id]?.trim()).length;
+  const left = unnamed().length, named = shape.ids.length - left;
+  $("nameRest").hidden = !left;
+  $("nameRest").textContent = left === 1 ? "Name the last one at random" : `Name ${named ? "the other" : "all"} ${left} at random`;
   $("nameCount").textContent = shape.ids.length ? `${named} of ${shape.ids.length} named` : "";
   $("nameHelp").textContent = shape.ids.length ? "Press Enter to go to the next one." : "Territories appear here once you've made some.";
 }
 
+const bendNames = ([x1, y1, x2, y2]) => {
+  const flat = Math.abs(x2 - x1) >= Math.abs(y2 - y1), first = flat ? x2 > x1 : y2 < y1;
+  const [one, other] = flat ? ["Round, up", "Round, down"] : ["Round, left", "Round, right"];
+  return [[0, "Straight"], [1, first ? one : other], [-1, first ? other : one]];
+};
+const setBend = (a, b, bend) => change(() => (P.bends = { ...P.bends, [linkKey(a, b)]: bend }));
+const letGo = (a, b) => change(() => {
+  P.bends = { ...P.bends };
+  P.ends = { ...P.ends };
+  delete P.bends[linkKey(a, b)];
+  delete P.ends[linkKey(a, b)];
+});
+const LINE_HELP = "Drag its ends along the coast, or its middle to bend it. Click it again for the next shape.";
+
+function pickLine(a, b) {
+  activeLine = linkKey(a, b);
+  light([a, b]);
+  hint(LINE_HELP);
+}
+
+function nextShape(p) {
+  const reach = (8 * view.w) / $("map").clientWidth;
+  const off = ({ points }) => Math.min(...points.slice(1).map(([x2, y2], i) => {
+    const [x1, y1] = points[i], dx = x2 - x1, dy = y2 - y1;
+    const t = Math.min(1, Math.max(0, ((p[0] - x1) * dx + (p[1] - y1) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(p[0] - x1 - t * dx, p[1] - y1 - t * dy);
+  }));
+  const [near] = connectionLines(P, shape).map((l) => ({ ...l, off: off(l) })).filter((l) => l.off <= reach).sort((a, b) => a.off - b.off);
+  if (!near) return false;
+  const { a, b, ends, bend } = near, shapes = bendNames(ends);
+  if (activeLine !== linkKey(a, b)) return pickLine(a, b), true;
+  const [next, name] = shapes[(shapes.findIndex(([v]) => v === Math.sign(bend)) + 1) % 3];
+  setBend(a, b, next);
+  hint(`${nameOf(P, a)} – ${nameOf(P, b)}: ${name.toLowerCase()}. Click again for the next shape.`);
+  return true;
+}
+
 function renderLinks() {
+  const lines = new Map(connectionLines(P, shape).map((l) => [linkKey(l.a, l.b), l]));
+  const kinds = new Set([...lines.keys()].map((key) => (key in P.bends ? P.bends[key] !== 0 : P.curved)));
+  $("allLines").value = kinds.size > 1 ? "" : (kinds.size ? kinds.has(true) : P.curved) ? "round" : "straight";
   $("linkCount").textContent = P.links.length || "";
   $("linkList").replaceChildren(...P.links.map(([a, b]) => {
     const remove = html("button", { type: "button", className: "icon-btn", textContent: "×", title: "Remove" });
     remove.setAttribute("aria-label", `Remove the connection between ${nameOf(P, a)} and ${nameOf(P, b)}`);
     remove.onclick = () => change(() => (P.links = P.links.filter((l) => !(l[0] === a && l[1] === b))));
     const show = html("button", { type: "button", className: "link-btn text", textContent: `${nameOf(P, a)} – ${nameOf(P, b)}` });
-    show.onclick = () => light([a, b]);
-    return html("li", {}, show, remove);
+    show.onclick = () => pickLine(a, b);
+    const { ends, bend } = lines.get(linkKey(a, b));
+    const look = html("select", {}, ...[["auto", "Automatic"], ...bendNames(ends)].map(([value, textContent]) => html("option", { value, textContent })));
+    look.value = linkKey(a, b) in P.bends ? Math.sign(bend) : "auto";
+    look.setAttribute("aria-label", `Line between ${nameOf(P, a)} and ${nameOf(P, b)}`);
+    look.onchange = () => {
+      activeLine = linkKey(a, b);
+      if (look.value === "auto") letGo(a, b);
+      else setBend(a, b, Number(look.value));
+    };
+    return html("li", {}, show, look, remove);
   }));
   if (!P.links.length) $("linkList").replaceChildren(html("li", { className: "muted", textContent: "None yet." }));
+}
+
+function ownName(b) {
+  const [largest] = [...b.ids].sort((x, y) => shape.area.get(y) - shape.area.get(x));
+  const free = (name) => linkName(name) && P.bonuses.every((x) => linkName(x.name) !== linkName(name));
+  const shared = sharedName(b.ids.map((id) => P.names[id] ?? ""));
+  if (free(shared)) return shared;
+  if (linkName(shared) && linkName(shared) === linkName(b.name)) return "";
+  if (b.ids.length !== 1 && !/^(Bonus \d+)?$/.test(b.name)) return "";
+  const name = P.names[largest]?.trim() ?? "";
+  return free(name) ? name : "";
 }
 
 function renderBonuses() {
@@ -345,6 +445,15 @@ function renderBonuses() {
     const wanted = suggestValue(b.ids, next);
     const sub = li.querySelector(".sub");
     sub.replaceChildren(`${b.ids.length} ${b.ids.length === 1 ? "territory" : "territories"}`);
+    const random = html("button", { type: "button", className: "link-btn", textContent: "Random name", title: "A made-up name that sounds like the others on this map" });
+    random.dataset.random = 1;
+    const own = ownName(b);
+    if (own) {
+      const take = html("button", { type: "button", className: "link-btn", textContent: `Use “${own}”`, title: "Name it after its territories" });
+      take.dataset.own = own;
+      sub.append(" · ", take);
+    }
+    sub.append(" · ", random);
     if (b.value !== wanted) {
       const use = html("button", { type: "button", className: "link-btn", textContent: `Use suggested +${wanted}` });
       use.dataset.use = 1;
@@ -394,6 +503,7 @@ function light(ids) {
 
 function applyView() {
   $("map").setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+  if (P) drawHandles();
 }
 
 function fit() {
@@ -425,8 +535,12 @@ const indexAt = ([x, y]) => {
 };
 const valueAt = (p) => P.grid.cells[indexAt(p)] ?? SEA;
 
+const chance = () => random(Math.random() * 2 ** 32);
+const roughen = (from) => COASTS.includes(tool) && $("natural").checked && naturalCoast(P.grid, from, chance());
+
 let action = null;
 function startStroke(p) {
+  if (tool === "island") return (action = { kind: "island", points: [p] });
   if (BRUSHES.includes(tool)) {
     let value = { paintLand: LAND, paintSea: SEA, unuse: LAND, waste: WASTE }[tool], allowed = (v) => v !== SEA;
     if (tool === "paintLand") allowed = (v) => v === SEA;
@@ -437,8 +551,9 @@ function startStroke(p) {
     }
     if (tool === "grow" || tool === "new") allowed = (v) => v !== SEA;
     begin(true);
+    const from = P.grid.cells.slice();
     if (tool === "new") value = newId();
-    action = { kind: "brush", value, allowed, last: toCell(p) };
+    action = { kind: "brush", value, allowed, from, last: toCell(p) };
     brush(p);
   } else action = { kind: "line", points: [p] };
 }
@@ -457,22 +572,49 @@ function brush(p) {
 }
 
 function endStroke() {
-  const { kind, points } = action;
+  const { kind, points, from } = action;
   action = null;
   $("stroke").setAttribute("d", "");
+  if (kind === "island") return endIsland(points);
   if (kind === "brush") {
+    roughen(from);
     absorbSpecks(P.grid);
     return commit();
   }
   if (tool === "border") return endBorder(points);
   if (points.length < 3) return;
+  const { cells } = P.grid, before = cells.slice();
+  const land = tool === "outline";
   change(() => {
     const inside = rasterize([points], P.grid.w, P.grid.h, CELL);
-    const { cells } = P.grid;
-    const land = tool === "outline";
     for (let i = 0; i < cells.length; i++) if (inside[i] && (!land || cells[i] === SEA)) cells[i] = land ? LAND : SEA;
+    roughen(before);
     absorbSpecks(P.grid);
   }, { cells: true });
+  if (land && $("divideNew").checked) divideOutlined(before);
+}
+
+// A step of its own, so Undo takes back the borders and keeps the drawing.
+function divideOutlined(before) {
+  if (!P.grid.cells.some((v, i) => v === LAND && before[i] === SEA)) return hint("You drew no new land. To divide unused land that's there, use Divide land in step 2.", true);
+  let made = [];
+  change(() => (made = divideDrawn(P.grid, before, newId, chance())), { cells: true });
+  if (made.length > 1) hint(`Divided into ${made.length} territories. For other borders, Undo once and use Divide land in step 2.`);
+}
+
+const reachOf = ([a, b]) => (b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0);
+
+function endIsland(points) {
+  $("cursor").setAttribute("r", 0);
+  if (valueAt(points[0]) !== SEA) return hint("Start in the sea. To add to land that's there, use Paint land.", true);
+  const drawn = reachOf([points[0], points.at(-1)]), rand = chance();
+  const radius = drawn > 8 ? drawn : Math.min(...P.size) * (0.045 + 0.035 * rand());
+  let made = [];
+  change(() => {
+    made = addIsland(P.grid, toCell(points[0]), radius / CELL, rand);
+    if (made.length && $("divideNew").checked) divideLand(P.grid, made[0], newId, rand);
+  }, { cells: true });
+  if (!made.length) hint("There's no room for an island here. Start further from land and from the edge.", true);
 }
 
 function endBorder(points) {
@@ -495,10 +637,17 @@ function click(p, target) {
     if (isTerritory(id)) return hint("This is a territory already. Use Paint sea to remove it.", true);
     return change(() => fill(P.grid, i, id === SEA ? LAND : SEA), { cells: true });
   }
+  if (tool === "divideLand") {
+    if (id !== LAND) return hint(isTerritory(id) ? "This is a territory already. To split it, use Select." : "There's no unused land here. Draw some in step 1.", true);
+    return change(() => divideLand(P.grid, indexAt(p), newId, chance()), { cells: true });
+  }
   if (tool === "look") return light([]);
   if (tool === "bonus") return clickBonus(id, target);
+  if (tool === "link" && !first && (target.dataset.part || !isTerritory(id)) && nextShape(p)) return;
+  activeLine = null;
   if (!isTerritory(id)) {
     selected = first = null;
+    lit = new Set();
     drawAll();
     return renderPanels();
   }
@@ -508,7 +657,7 @@ function click(p, target) {
     renderPanels();
     const row = $("names").querySelector(`[data-id="${id}"]`);
     row?.scrollIntoView({ block: "nearest" });
-    row?.lastChild.focus({ preventScroll: true });
+    row?.querySelector("input").focus({ preventScroll: true });
     return;
   }
   if (!first || first === id) {
@@ -575,9 +724,10 @@ function setupPointer() {
       return;
     }
     if (e.button !== 0) return;
-    if (BRUSHES.includes(tool) || LINES.includes(tool)) return startStroke(p);
+    if (BRUSHES.includes(tool) || LINES.includes(tool) || tool === "island") return startStroke(p);
     const piece = tool === "bonus" && e.target.closest(".bonus-box, .word");
     press = { x: e.clientX, y: e.clientY, p, target: e.target };
+    if (e.target.dataset.part) drag = { part: e.target.dataset.part, moved: false };
     if (piece) drag = { piece, start: p, key: piece.dataset.bonus ?? piece.dataset.key, word: !piece.dataset.bonus, moved: false };
   });
   svg.addEventListener("pointermove", (e) => {
@@ -586,6 +736,12 @@ function setupPointer() {
     if (action?.kind === "brush") {
       for (const c of e.getCoalescedEvents?.() ?? []) brush(toMap(c));
       return brush(p);
+    }
+    if (action?.kind === "island") {
+      action.points[1] = p;
+      const [[cx, cy]] = action.points;
+      for (const [k, v] of Object.entries({ cx, cy, r: reachOf(action.points) })) $("cursor").setAttribute(k, v);
+      return;
     }
     if (action) {
       const last = action.points.at(-1);
@@ -598,6 +754,10 @@ function setupPointer() {
     if (press && !pan && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) {
       if (drag) drag.moved = true;
       else pan = { x: press.x, y: press.y, vx: view.x, vy: view.y };
+    }
+    if (drag?.moved && drag.part) {
+      if (!before) begin();
+      return moveLine(drag.part, p);
     }
     if (drag?.moved) {
       const at = drag.word ? words.words.find((w) => String(w.key) === drag.key) : boxes.get(Number(drag.key));
@@ -619,6 +779,7 @@ function setupPointer() {
     const wasPan = pan, wasDrag = drag, wasPress = press;
     pan = drag = press = null;
     if (action) return endStroke();
+    if (wasDrag?.moved && wasDrag.part) return before && commit();
     if (wasDrag?.moved) {
       const { key, word, to } = wasDrag;
       return change(() => {
@@ -648,6 +809,8 @@ function fillWith(made) {
   P.nextId = Math.max(P.nextId, first + made.count + 1);
   P.names = Object.fromEntries(Object.entries(made.names).map(([id, name]) => [Number(id) + first, name]));
   P.links = made.links.map((l) => l.map((id) => id + first));
+  P.bends = {};
+  P.ends = {};
   P.name ||= made.title;
   P.titleAt = null;
   P.bonuses = [];
@@ -661,15 +824,16 @@ const generateInto = (options) => {
   fillWith(generate({ width: P.size[0], height: P.size[1], ...options }));
   P.fit = null;
 };
+const fromAzgaar = (world, { seed, ...options }) => fromWorld(world, options, random(seed));
 const fromRecipe = (borders, { seed, ...options }) => fromBorders(borders, { mode: "fitted", ...options }, random(seed));
 
 async function refit() {
   const project = P, turn = (refit.turn = (refit.turn ?? 0) + 1);
   const fit = { ...P.fit, territories: Number($("fitCount").value), evenness: Number($("fitEven").value) };
   try {
-    const borders = await loadBorders();
+    const borders = P.fit.mountains ? null : await loadBorders();
     if (P !== project || turn !== refit.turn) return;
-    const made = fromRecipe(borders, fit);
+    const made = borders ? fromRecipe(borders, fit) : fromAzgaar(P.world, fit);
     if (made.width !== P.size[0] || made.height !== P.size[1]) throw new Error();
     change(() => {
       fillWith(made);
@@ -678,7 +842,7 @@ async function refit() {
     sayNoPass(made);
   } catch {
     if (P !== project) return;
-    toast("The map couldn't be made again. Start a new map from Real borders instead.");
+    toast("The map couldn't be made again. Start a new map instead.");
     renderPanels();
   }
 }
@@ -698,6 +862,11 @@ function setupPanels() {
   });
   $("undo").onclick = () => travel(undos, redos, true);
   $("redo").onclick = () => travel(redos, undos, false);
+  $("allLines").onchange = () => change(() => {
+    P.curved = $("allLines").value === "round";
+    P.bends = {};
+    P.ends = {};
+  });
   $("zoomIn").onclick = () => zoom(1.5);
   $("zoomOut").onclick = () => zoom(1 / 1.5);
   $("zoomReset").onclick = fit;
@@ -766,11 +935,21 @@ function setupPanels() {
     renderPanels();
   });
   $("names").addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
+    if (e.key !== "Enter" || !e.target.matches("input")) return;
     e.preventDefault();
-    const next = e.target.closest("li").nextElementSibling?.lastChild;
+    const next = e.target.closest("li").nextElementSibling?.querySelector("input");
     if (next) next.focus();
     else e.target.blur();
+  });
+
+  $("names").addEventListener("click", (e) => {
+    if (!e.target.closest(".dice")) return;
+    selected = Number(e.target.closest("li").dataset.id);
+    change(() => (P.names[selected] = nameLike(namesInUse(), Math.random)));
+  });
+  $("nameRest").onclick = () => change(() => {
+    const ids = unnamed(), made = namesLike(namesInUse(), ids.length, Math.random);
+    ids.forEach((id, k) => (P.names[id] = made[k]));
   });
 
   $("newBonus").onclick = () => change(() => (activeBonus = addBonus()));
@@ -797,6 +976,12 @@ function setupPanels() {
     const b = bonusOf(e);
     if (!b) return;
     if (e.target.closest(".icon-btn")) return change(() => (P.bonuses = P.bonuses.filter((x) => x !== b)));
+    if (e.target.dataset.random) {
+      const li = e.target.closest("li");
+      change(() => (b.name = nameLike(namesInUse(), Math.random)));
+      return li.querySelector("[data-random]").focus({ preventScroll: true });
+    }
+    if (e.target.dataset.own) return change(() => (b.name = e.target.dataset.own));
     if (e.target.dataset.use) return change(() => (b.auto = true));
     if (!e.target.matches("input")) chooseBonus(b.id);
   });
@@ -983,33 +1168,55 @@ function showStartFields() {
   for (const e of document.querySelectorAll("[data-start]")) e.hidden = e.dataset.start !== how;
   $("newContinentsRow").hidden = how !== "generated" || $("newKind").value !== "continents";
   $("newCountRow").hidden = how === "empty" || (how === "borders" && $("newMode").value !== "fitted");
-  if (how === "borders") {
+  $("startButton").hidden = how === "azgaar";
+  if (how === "azgaar") $("newCount").max = 300;
+  else if (how === "borders") {
     $("newCount").max = 300;
     loadPicker();
-    return showMode();
-  }
-  limitCount($("newCount"), $("newSize").value.split("x").map(Number), $("newKind").value);
+    showMode();
+  } else limitCount($("newCount"), $("newSize").value.split("x").map(Number), $("newKind").value);
 }
+
+const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
 
 async function startFromBorders(size) {
   let made, fit = null;
   try {
     const [borders, { mode, ...options }] = chosenBorders();
-    const recipe = { ...options, evenness: 50, size, seed: crypto.getRandomValues(new Uint32Array(1))[0] };
+    const recipe = { ...options, evenness: 50, size, seed: newSeed() };
     if (mode === "fitted") fit = recipe;
     made = fromRecipe(borders, { ...recipe, mode });
   } catch (err) {
     return toast(err.message);
   }
+  await openMade(made, fit);
+}
+
+async function startFromAzgaar(size) {
+  let made, world;
+  const fit = { mountains: $("newMountains").value, territories: Number($("newCount").value), evenness: 50, seed: newSeed() };
+  try {
+    world = chosenWorld(size);
+    made = fromAzgaar(world, fit);
+  } catch (err) {
+    return toast(err.message);
+  }
+  await openMade(made, fit, world);
+  forgetWorld();
+}
+
+async function openMade(made, fit, world = null) {
   await open(newProject({ name: $("newName").value.trim(), width: made.width, height: made.height }));
   fillWith(made);
   P.fit = fit;
+  P.world = world;
   shape = null;
   updateValues();
   refresh();
   save();
   $("newName").value = "";
   window.scrollTo({ top: 0 });
+  if (made.count < fit?.territories * 0.9) return toast(`There's only room for ${made.count} territories that fit their army numbers. A larger size or more land gives more.`);
   sayNoPass(made);
 }
 
@@ -1020,6 +1227,7 @@ function sayNoPass(made) {
 function setupProjects() {
   $("showStart").onclick = showStart;
   setupPicker();
+  setupFantasy(toast);
   $("newStart").onchange = $("newKind").onchange = $("newMode").onchange = showStartFields;
   $("newSize").onchange = () => {
     $("newCount").value = { "1000x750": 40, "1400x1000": 100, "2000x1500": 200 }[$("newSize").value];
@@ -1030,6 +1238,7 @@ function setupProjects() {
     e.preventDefault();
     let [width, height] = $("newSize").value.split("x").map(Number), image = null;
     if ($("newStart").value === "borders") return startFromBorders(width * height);
+    if ($("newStart").value === "azgaar") return startFromAzgaar(width * height);
     const generated = $("newStart").value === "generated";
     const file = !generated && $("newPicture").files[0];
     if (file) {

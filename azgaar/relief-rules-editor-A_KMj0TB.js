@@ -1,0 +1,31 @@
+import{Ht as e,kr as t,n}from"./options-model-g1quuUeT.js";import{a as r,r as i,t as a}from"./dialog-BGHaf-ct.js";import{n as o,t as s}from"./limitation-picker-CZ_Snn2X.js";import{t as c}from"./sortable-list-DCq77rGp.js";import{T as l,i as u,p as d,r as f}from"./index-GMZ7MzOX.js";import{i as p}from"./node-utils-C6c-U09T.js";import{n as m,t as h}from"./relief-pool-editor-BUh1pt5a.js";import{i as g,t as _}from"./relief-previews-ECDuSZTv.js";var v=`reliefRulesEditor`,y={my:`center`,at:`center`,of:`svg`},b=[{key:`reorder`,width:`1.1em`,permanent:!0},{key:`name`,label:u(`Name`),width:`10em`,permanent:!0},{key:`height`,label:u(`Height`),width:`7em`,tip:u(`Height range, 20 (sea level) to 100`),permanent:!0},{key:`temperature`,label:u(`Temperature`),width:`7em`,tip:u(`Temperature range in °C`)},{key:`biomes`,label:u(`Biomes`),width:`7em`,tip:u(`Biomes the rule claims`)},{key:`size`,label:u(`Size`),width:`7em`,tip:u(`Icon size at the lowest height, growing with height. Each pool entry scales it`)},{key:`relief`,label:u(`Relief`),width:`8em`,permanent:!0},{key:`remove`,width:`1.4em`,permanent:!0}],x=`
+  #${v} .states [data-col] input { text-align: center; -moz-appearance: textfield; }
+  #${v} .states [data-col] input::-webkit-inner-spin-button { display: none; }
+  #${v} .states [data-col="name"] input { text-align: left; }
+  #${v} .rulePool { display: inline-flex; align-items: center; gap: .15em; font-size: 2.2em; line-height: 1; }
+  #${v} .rulePool svg { width: 1em; height: 1em; overflow: visible; pointer-events: none; }
+  #${v} .rulePool small { font-size: .35em; opacity: .7; }
+  #${v} .ruleBiomes { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  #${v} .empty { margin: .4em; font-style: italic; opacity: .7; }
+`;function S(){let t=p(`${v}Body`),n=(e,t,n)=>`<input type="number" data-field="${e}" value="${t??``}" ${n} />`,r=(e,{min:t,max:r},i)=>`${n(`${e}.min`,t,i)}–${n(`${e}.max`,r,i)}`;t.innerHTML=options.map.relief.rules.map((t,n)=>`<div class="states" data-index="${n}">
+      <span data-col="reorder" data-tip="${u(`Drag to check the rule earlier or later`)}" class="icon-resize-vertical"></span>
+      <div data-col="name"><input data-field="name" value="${d(t.name)}" data-tip="${u(`Name`)}" /></div>
+      <div data-col="height" data-tip="${u(`Height range: {{min}} to {{max}}`,{min:e(t.height.min),max:e(t.height.max)})}">${r(`height`,t.height,`min="20" max="100" step="1"`)}</div>
+      <div data-col="temperature" data-tip="${f(u(`Temperature range in °C`),u(`An empty bound is open`))}">${r(`temperature`,t.temperature,`step="1" placeholder="any"`)}</div>
+      <div data-col="biomes"><span class="ruleBiomes pointer" data-tip="${f(`${u(`Biomes`)}: ${s(t.biomes,options.map.biomes)}`,u(`Click to change`))}">${C(t)}</span></div>
+      <div data-col="size" data-tip="${u(`Icon size at the lowest height, growing with height up to the second value`)}">${r(`size`,t.size,`min="0.1" step="0.1"`)}</div>
+      <div data-col="relief">${g(t.icons,t.density,`rulePool`)}</div>
+      <span data-col="remove" data-tip="${u(`Remove`)}" class="icon-trash-empty"></span>
+    </div>`).join(``)||`<p class="empty">${u(`No rules: all land takes its biome's relief pool`)}</p>`,_(t,styles.relief.options.set)}var C=({biomes:e})=>e?.length?e.length===1?options.map.biomes[e[0]]?.name??`1 biome`:`${e.length} biomes`:`all`,w=e=>options.map.relief.rules[Number(e.closest(`.states`)?.dataset.index)],T=()=>{n.save(),S()};function E(e){let t=w(e),n=e.dataset.field;if(t&&n){if(n===`name`)t.name=e.value.trim()||t.name;else{let[r,i]=n.split(`.`),a=e.value===``?null:Number(e.value);r===`temperature`?t.temperature[i]=a===null?null:Math.round(a):r===`height`&&a!==null?t.height[i]=l(Math.round(a),20,100):r===`size`&&a&&(t.size[i]=Math.max(.1,a)),function(e,t){let{min:n,max:r}=e;n===null||r===null||n<=r||(t===`min`?e.max=n:e.min=r)}(t[r],i)}T()}}function D(e){let t=w(e);t&&(e.closest(`.rulePool`)?h.open({rule:t,onApply:S}):e.closest(`.ruleBiomes`)?function(e){o({title:u(`Limit rule`),heading:u(`Biomes the {{rule}} rule claims`,{rule:e.name}),items:options.map.biomes,allowed:e.biomes,onApply:t=>{t.length?e.biomes=t:delete e.biomes,T()}})}(t):e.classList.contains(`icon-trash-empty`)&&(options.map.relief.rules.splice(options.map.relief.rules.indexOf(t),1),T()))}function O(){let e=options.map.relief.rules,t=p(`${v}Body`).querySelectorAll(`.states`);options.map.relief.rules=Array.from(t,t=>e[Number(t.dataset.index)]),T()}function k(){options.map.relief.rules.push({name:u(`New rule`),height:{min:50,max:100},temperature:{min:null,max:null},icons:{hill:{weight:1}},density:100,size:{min:8,max:12}}),T()}function A(){a.confirm({title:u(`Restore relief rules`),message:u(`Replace the relief rules with the default hills and mountains?`),confirm:u(`Restore`),onConfirm:()=>{options.map.relief.rules=t.getDefaultRules(),T()}})}function j(){m(u(`the cells the rules claim`),e=>!!t.claim(e))}var M={open:function(){a.destroy(v),p(`dialogs`).insertAdjacentHTML(`beforeend`,`<div id="${v}" class="dialog editorDialog">
+      <style>${x}</style>
+      ${r({dialogId:v,columns:b})}
+      <div id="${v}Body" class="table"></div>
+      <div class="totalLine">
+        <div style="margin-left: 4px">${u(`First match wins. Land no rule claims takes its biome's relief pool`)}</div>
+      </div>
+      <div class="editorToolbar">
+        <button id="${v}Add" data-tip="${u(`Add a rule, checked last`)}" class="icon-plus"></button>
+        <button id="${v}Restore" data-tip="${u(`Restore the default hills and mountains`)}" class="icon-ccw"></button>
+        <button id="${v}Replace" data-tip="${u(`Re-place the relief the rules claim, to apply the edits`)}" class="icon-arrows-cw"></button>
+      </div>
+    </div>`),i({dialogId:v,columns:b,onUpdate:()=>a.update(v,{width:`fit-content`,position:y})});let e=p(`${v}Body`);e.addEventListener(`change`,e=>E(e.target)),e.addEventListener(`click`,e=>D(e.target)),c(e,{items:`div.states`,handle:`.icon-resize-vertical`,onReorder:O}),p(`${v}Add`).addEventListener(`click`,k),p(`${v}Restore`).addEventListener(`click`,A),p(`${v}Replace`).addEventListener(`click`,j),S(),a.open(v,{title:u(`Relief Rules`),width:`fit-content`,position:y})}};export{M as ReliefRulesEditor};

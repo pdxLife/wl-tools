@@ -1,0 +1,1 @@
+import{nt as e,wr as t}from"./options-model-g1quuUeT.js";import{O as n,i as r}from"./index-GMZ7MzOX.js";var i=i=>n(i)?t(e.getEra(n(i))):r(`No development`),a=e=>e===void 0?``:n(e)?r(`Development: {{level}}, {{era}}`,{level:n(e),era:i(e)}):i(0);export{i as n,a as t};

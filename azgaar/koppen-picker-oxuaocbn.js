@@ -1,0 +1,1 @@
+import{Hi as e,Ui as t}from"./options-model-g1quuUeT.js";import{n}from"./limitation-picker-CZ_Snn2X.js";var r=t.map((t,n)=>({i:n+1,name:`${t}: ${e[t].name}`,color:e[t].color}));function i({title:e,heading:i,allowed:a,exact:o=!1,onApply:s}){n({title:e,heading:i,items:r,allowed:a?.map(e=>t.indexOf(e)+1),exact:o,onApply:e=>s(e.map(e=>t[e-1]))})}export{i as t};

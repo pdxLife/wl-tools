@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'">
+    <script src="frame.js"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Azgaar's Fantasy Map Generator</title>
+    <meta name="application-name" content="Azgaar's Fantasy Map Generator" />
+    <meta name="author" content="Azgaar" />
+    <meta
+      name="description"
+      content="Free web app that helps fantasy writers, game masters, and cartographers create and edit fantasy maps"
+    />
+    <meta
+      property="og:description"
+      content="Free web app that helps fantasy writers, game masters, and cartographers create and edit fantasy maps"
+    />
+    <meta
+      name="twitter:description"
+      content="Free web app that helps fantasy writers, game masters, and cartographers create and edit fantasy maps"
+    />
+    <link rel="icon" type="image/png" href="images/icons/favicon-32x32.png" sizes="32x32" />
+    <link rel="icon" type="image/png" href="images/icons/favicon-16x16.png" sizes="16x16" />
+    <link rel="apple-touch-icon" href="images/icons/maskable_icon_x192.png" />
+    <!-- inline css for loading screen -->
+    <style type="text/css">body{margin:0;font-size:10px;overflow:hidden;top:0!important}#map{width:100%;height:100%;position:absolute}#loading>*{pointer-events:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%)}#loading>#loading-rose>use{fill:none;stroke:#000;opacity:.7;transform-origin:50%;animation:20s linear infinite spin}#loading>#loading-typography{opacity:1;color:#fff5da;text-align:center;text-shadow:0 1px 4px #4c3a35;width:80vw;max-width:540px;font-size:11px}@media screen and (width<=600px){#loading>#loading-typography{font-size:8px}}#titleName{text-align:left;font-size:3em}#title{font-size:7em}#versionText{text-align:right;font-size:2em}#loading-text{margin:.2em;font-size:2em}#loading-text>span{padding-left:1px;font-size:1.3em;line-height:0}#loading-text>span,#mapOverlay>span{animation:3s infinite both blink}#loading-text span:nth-child(2),#mapOverlay>span:nth-child(2){animation-delay:1s}#loading-text span:nth-child(3),#mapOverlay>span:nth-child(3){animation-delay:2s}@keyframes blink{0%{opacity:0}20%{opacity:1}to{opacity:.1}}@keyframes spin{0%{transform:rotate(0)}to{transform:rotate(359deg)}}</style>
+    <script type="module" crossorigin src="./index-GMZ7MzOX.js"></script>
+    <link rel="modulepreload" crossorigin href="./rolldown-runtime-9C0vUP4u.js">
+    <link rel="modulepreload" crossorigin href="./logger-mqc6L8RD.js">
+    <link rel="stylesheet" crossorigin href="./index-DMZ1Qv10.css">
+    <link rel="modulepreload" crossorigin href="./app-qdxBEmce.js">
+    <link rel="modulepreload" crossorigin href="./options-model-g1quuUeT.js">
+    <link rel="modulepreload" crossorigin href="./controllers-DcUC90yF.js">
+    <link rel="modulepreload" crossorigin href="./layers-BfH8EJ-D.js">
+    <link rel="modulepreload" crossorigin href="./common-utils-9bBtbVSY.js">
+    <link rel="modulepreload" crossorigin href="./node-utils-C6c-U09T.js">
+    <link rel="modulepreload" crossorigin href="./map-history-CUo0IvVS.js">
+    <link rel="modulepreload" crossorigin href="./dialog-BGHaf-ct.js">
+    <link rel="modulepreload" crossorigin href="./drag-D0_6nXWx.js">
+    <link rel="modulepreload" crossorigin href="./toasts-BWfgyVDa.js">
+    <link rel="modulepreload" crossorigin href="./services-BzIJTRAR.js">
+    <link rel="modulepreload" crossorigin href="./canvas-TNp5hEwk.js">
+    <link rel="modulepreload" crossorigin href="./status-line-2RqaakxJ.js">
+    <link rel="modulepreload" crossorigin href="./environment-BDBII_BV.js">
+    <link rel="modulepreload" crossorigin href="./added-labels-BImgw74O.js">
+    <link rel="modulepreload" crossorigin href="./measurers-generator-Cy9HsZ5B.js">
+    <link rel="modulepreload" crossorigin href="./production-generator-6SHDQgU8.js">
+    <link rel="modulepreload" crossorigin href="./prosperity-BKfe9dMh.js">
+    <link rel="modulepreload" crossorigin href="./graph-override-kEtpyD-V.js">
+    <link rel="modulepreload" crossorigin href="./heightmap-generator-BABUQZ_L.js">
+    <link rel="modulepreload" crossorigin href="./ice-generator-ClPPqG_U.js">
+    <link rel="modulepreload" crossorigin href="./notices-D9Mlby4i.js">
+    <link rel="modulepreload" crossorigin href="./military-generator-DMKKKrqo.js">
+    <link rel="modulepreload" crossorigin href="./stability-BCilGR6i.js">
+    <link rel="modulepreload" crossorigin href="./color-utils-CgffuQww.js">
+    <link rel="modulepreload" crossorigin href="./journeys-generator-BPywiMQR.js">
+    <link rel="modulepreload" crossorigin href="./lore-DKl2672s.js">
+    <link rel="modulepreload" crossorigin href="./notes-CzqxQOjD.js">
+    <link rel="modulepreload" crossorigin href="./viewport-CaSi_67N.js">
+    <link rel="modulepreload" crossorigin href="./fonts-u-aiu2Vo.js">
+    <link rel="modulepreload" crossorigin href="./style-presets-BmP_EC8u.js">
+    <link rel="modulepreload" crossorigin href="./platform-Db4jp0cE.js">
+    <link rel="modulepreload" crossorigin href="./camera-8e9lhl30.js">
+    <link rel="modulepreload" crossorigin href="./map-pointer-Cf6zH0Xs.js">
+    <link rel="modulepreload" crossorigin href="./development-overlay-CtVQ0-H8.js">
+    <link rel="modulepreload" crossorigin href="./development-view-BqTjg-2n.js">
+    <link rel="modulepreload" crossorigin href="./hover-tooltip-BRtLMJe3.js">
+    <link rel="modulepreload" crossorigin href="./highlight-BtqIHuy5.js">
+    <link rel="modulepreload" crossorigin href="./local-db-By_UYKT0.js">
+    <link rel="modulepreload" crossorigin href="./state-BSYQvKgg.js">
+    <link rel="modulepreload" crossorigin href="./draw-heightmap-D6JxLIIg.js">
+    <link rel="modulepreload" crossorigin href="./map-restoration-DPkRPsfJ.js">
+    <link rel="modulepreload" crossorigin href="./styles-0VWegqzC.js">
+    <link rel="modulepreload" crossorigin href="./style-writer-3OFItYNH.js">
+    <link rel="modulepreload" crossorigin href="./file-name-B95gRTjS.js">
+    <link rel="modulepreload" crossorigin href="./name-concepts-ROsB-IeO.js">
+    <link rel="modulepreload" crossorigin href="./name-patterns-ChN2l84i.js">
+    <link rel="modulepreload" crossorigin href="./charges-BKq699Us.js">
+    <link rel="modulepreload" crossorigin href="./line-weights-DEJyfRAO.js">
+    <link rel="modulepreload" crossorigin href="./divisions-Dao6dDId.js">
+    <link rel="modulepreload" crossorigin href="./ordinaries-BckIQEQk.js">
+    <link rel="modulepreload" crossorigin href="./shields-CNBgrXE5.js">
+    <link rel="modulepreload" crossorigin href="./tinctures-CEJsRLZ2.js">
+    <link rel="modulepreload" crossorigin href="./registry-CwrTqJ86.js">
+    <link rel="modulepreload" crossorigin href="./projection-C89DNr6J.js">
+    <link rel="modulepreload" crossorigin href="./tip-markup-D8Ur4SvI.js">
+    <link rel="modulepreload" crossorigin href="./feature-masks-DUs7GkCM.js">
+    <link rel="modulepreload" crossorigin href="./monotone-4D6p_VSX.js">
+  </head>
+  <body>
+    <!-- the map: a stack of layers, one element each; see docs/architecture/map-layers.md -->
+    <div id="map" data-layer="map">
+      <svg id="mapDefs">
+      <defs>
+        <g id="filters">
+          <filter id="blurFilter" name="Blur 0.2" x="-1" y="-1" width="100" height="100">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="0.2" />
+          </filter>
+          <filter id="blur1" name="Blur 1" x="-1" y="-1" width="100" height="100">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="1" />
+          </filter>
+          <filter id="blur3" name="Blur 3" x="-1" y="-1" width="100" height="100">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="3" />
+          </filter>
+          <filter id="blur5" name="Blur 5" x="-1" y="-1" width="100" height="100">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="5" />
+          </filter>
+          <filter id="blur7" name="Blur 7" x="-1" y="-1" width="100" height="100">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="7" />
+          </filter>
+          <filter id="blur10" name="Blur 10" x="-1" y="-1" width="100" height="100">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="10" />
+          </filter>
+          <filter id="splotch" name="Splotch">
+            <feTurbulence type="fractalNoise" baseFrequency=".01" numOctaves="4" />
+            <feColorMatrix values="0 0 0 0 0, 0 0 0 0 0, 0 0 0 0 0, 0 0 0 -0.9 1.2" result="texture" />
+            <feComposite in="SourceGraphic" in2="texture" operator="in" />
+          </filter>
+          <filter id="bluredSplotch" name="Blurred Splotch">
+            <feTurbulence type="fractalNoise" baseFrequency=".01" numOctaves="4" />
+            <feColorMatrix values="0 0 0 0 0, 0 0 0 0 0, 0 0 0 0 0, 0 0 0 -0.9 1.2" result="texture" />
+            <feComposite in="SourceGraphic" in2="texture" operator="in" />
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
+          <filter id="dropShadow" name="Shadow 2">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="2" />
+            <feOffset dx="1" dy="2" />
+            <feMerge>
+              <feMergeNode />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <filter id="dropShadow01" name="Shadow 0.1">
+            <feGaussianBlur in="SourceAlpha" stdDeviation=".1" />
+            <feOffset dx=".2" dy=".3" />
+            <feMerge>
+              <feMergeNode />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <filter id="dropShadow05" name="Shadow 0.5">
+            <feGaussianBlur in="SourceAlpha" stdDeviation=".5" />
+            <feOffset dx=".5" dy=".7" />
+            <feMerge>
+              <feMergeNode />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <filter id="outline" name="Outline">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="1" />
+            <feMerge>
+              <feMergeNode />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <filter id="pencil" name="Pencil">
+            <feTurbulence baseFrequency="0.03" numOctaves="6" type="fractalNoise" />
+            <feDisplacementMap scale="3" in="SourceGraphic" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+          <filter id="sketch" name="Sketch">
+            <feTurbulence baseFrequency="0.027" numOctaves="2" type="fractalNoise" seed="3" result="noise" />
+            <feDisplacementMap scale="4" in="SourceGraphic" in2="noise" xChannelSelector="R" yChannelSelector="G" result="line" />
+            <feDisplacementMap scale="5" in="SourceGraphic" in2="noise" xChannelSelector="B" yChannelSelector="R" />
+            <feComponentTransfer result="again"><feFuncA type="linear" slope="0.55" /></feComponentTransfer>
+            <feMerge>
+              <feMergeNode in="again" />
+              <feMergeNode in="line" />
+            </feMerge>
+          </filter>
+          <filter id="chalk" name="Chalk">
+            <feTurbulence baseFrequency="0.9" numOctaves="1" type="fractalNoise" seed="2" result="noise" />
+            <feColorMatrix values="0 0 0 0 0, 0 0 0 0 0, 0 0 0 0 0, 0 0 0 -5 3.4" result="grain" />
+            <feDisplacementMap scale="1" in="SourceGraphic" in2="noise" xChannelSelector="R" yChannelSelector="G" />
+            <feComposite in2="grain" operator="in" />
+          </filter>
+          <filter id="crayon" name="Crayon" filterUnits="userSpaceOnUse" x="0" y="0" width="100000" height="100000">
+            <feImage href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22240%22 height=%22240%22 viewBox=%220 0 60 60%22%3E%3Cpath d=%22M0 0H60V60H0Z%22 opacity=%22.3%22/%3E%3Cg stroke=%22%23000%22%3E%3Cpath d=%22M-66 66l72-72M-12 66l72-72M-6 66l72-72M48 66l72-72%22 opacity=%22.95%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M-63 66l72-72M-60 66l72-72M-36 66l72-72M-30 66l72-72M-15 66l72-72M-9 66l72-72M-3 66l72-72M0 66l72-72M24 66l72-72M30 66l72-72M45 66l72-72M51 66l72-72%22 opacity=%22.6%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M-57 66l72-72M-51 66l72-72M3 66l72-72M9 66l72-72%22 opacity=%22.8%22 stroke-width=%221.3%22/%3E%3Cpath d=%22M-54 66l72-72M-42 66l72-72M-21 66l72-72M-18 66l72-72M6 66l72-72M18 66l72-72M39 66l72-72M42 66l72-72%22 opacity=%22.8%22 stroke-width=%221.9%22/%3E%3Cpath d=%22M-48 66l72-72M-24 66l72-72M12 66l72-72M36 66l72-72%22 opacity=%22.6%22 stroke-width=%221.9%22/%3E%3Cpath d=%22M-45 66l72-72M15 66l72-72%22 opacity=%22.95%22 stroke-width=%221.3%22/%3E%3Cpath d=%22M-39 66l72-72M-27 66l72-72M21 66l72-72M33 66l72-72%22 opacity=%22.95%22 stroke-width=%221.9%22/%3E%3Cpath d=%22M-33 66l72-72M27 66l72-72%22 opacity=%22.8%22 stroke-width=%221.6%22/%3E%3C/g%3E%3C/svg%3E" x="0" y="0" width="60" height="60" preserveAspectRatio="none" />
+            <feTile result="hatch" />
+            <feTurbulence baseFrequency="0.02" numOctaves="3" type="fractalNoise" seed="8" result="bend" />
+            <feDisplacementMap scale="6" in="hatch" in2="bend" xChannelSelector="R" yChannelSelector="G" result="strokes" />
+            <feComposite in="SourceGraphic" in2="strokes" operator="in" />
+          </filter>
+          <filter id="embroidery" name="Embroidery" filterUnits="userSpaceOnUse" x="0" y="0" width="100000" height="100000" color-interpolation-filters="sRGB">
+            <feImage href="data:image/webp;base64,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" x="0" y="0" width="8" height="8" preserveAspectRatio="none" />
+            <feTile result="stitches" />
+            <feComposite in="stitches" in2="SourceGraphic" operator="atop" />
+          </filter>
+          <filter id="glass" name="Glass" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+            <feTurbulence baseFrequency="0.035 0.009" numOctaves="3" type="fractalNoise" seed="4" />
+            <feColorMatrix values="0 0 0 0 1, 0 0 0 0 1, 0 0 0 0 0.9, 0 0 0 -5 2.7" result="light" />
+            <feColorMatrix in="SourceGraphic" type="saturate" values="2.6" />
+            <feComponentTransfer result="pane">
+              <feFuncR type="linear" slope="0.86" intercept="-0.02" />
+              <feFuncG type="linear" slope="0.86" intercept="-0.02" />
+              <feFuncB type="linear" slope="0.86" intercept="-0.02" />
+            </feComponentTransfer>
+            <feComposite in="light" in2="SourceGraphic" operator="in" />
+            <feComponentTransfer result="shine"><feFuncA type="linear" slope="0.26" /></feComponentTransfer>
+            <feMerge>
+              <feMergeNode in="pane" />
+              <feMergeNode in="shine" />
+            </feMerge>
+          </filter>
+          <filter id="turbulence" name="Turbulence">
+            <feTurbulence baseFrequency="0.1" numOctaves="3" type="fractalNoise" />
+            <feDisplacementMap scale="10" in="SourceGraphic" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+          <filter
+            id="paper"
+            name="Paper"
+            filterUnits="objectBoundingBox"
+            primitiveUnits="userSpaceOnUse"
+            color-interpolation-filters="sRGB"
+          >
+            <feGaussianBlur stdDeviation="1 1" in="SourceGraphic" edgeMode="none" result="blur" />
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.05 0.05"
+              numOctaves="4"
+              seed="1"
+              stitchTiles="stitch"
+              result="turbulence"
+            />
+            <feDiffuseLighting
+              surfaceScale="2"
+              diffuseConstant="1"
+              lighting-color="#707070"
+              in="turbulence"
+              result="diffuseLighting"
+            >
+              <feDistantLight azimuth="45" elevation="20" />
+            </feDiffuseLighting>
+            <feComposite in="diffuseLighting" in2="blur" operator="lighter" result="composite" />
+            <feComposite in="composite" in2="SourceGraphic" operator="in" result="composite1" />
+          </filter>
+          <filter
+            id="crumpled"
+            name="Crumpled"
+            filterUnits="objectBoundingBox"
+            primitiveUnits="userSpaceOnUse"
+            color-interpolation-filters="sRGB"
+          >
+            <feGaussianBlur stdDeviation="2 2" in="SourceGraphic" edgeMode="none" result="blur" />
+            <feTurbulence
+              type="turbulence"
+              baseFrequency="0.05 0.05"
+              numOctaves="4"
+              seed="1"
+              stitchTiles="stitch"
+              result="turbulence"
+            />
+            <feDiffuseLighting
+              surfaceScale="2"
+              diffuseConstant="1"
+              lighting-color="#828282"
+              in="turbulence"
+              result="diffuseLighting"
+            >
+              <feDistantLight azimuth="320" elevation="10" />
+            </feDiffuseLighting>
+            <feComposite in="diffuseLighting" in2="blur" operator="lighter" result="composite" />
+            <feComposite in="composite" in2="SourceGraphic" operator="in" result="composite1" />
+          </filter>
+          <filter id="filter-grayscale" name="Grayscale">
+            <feColorMatrix
+              values="0.3333 0.3333 0.3333 0 0 0.3333 0.3333 0.3333 0 0 0.3333 0.3333 0.3333 0 0 0 0 0 1 0"
+            />
+          </filter>
+          <filter id="filter-sepia" name="Sepia">
+            <feColorMatrix values="0.393 0.769 0.189 0 0 0.349 0.686 0.168 0 0 0.272 0.534 0.131 0 0 0 0 0 1 0" />
+          </filter>
+          <filter id="filter-dingy" name="Dingy">
+            <feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0.3 0.3 0 0 0 0 0 1 0"></feColorMatrix>
+          </filter>
+          <filter id="filter-tint" name="Tint">
+            <feColorMatrix values="1.1 0 0 0 0  0 1.1 0 0 0  0 0 0.9 0 0  0 0 0 1 0"></feColorMatrix>
+          </filter>
+        </g>
+        <g id="deftemp">
+          <g id="featurePaths"></g>
+          <g id="textPaths"></g>
+          <g id="statePaths"></g>
+          <g id="defs-emblems"></g>
+          <mask id="land"></mask>
+          <mask id="water"></mask>
+          <mask id="sea"></mask>
+          <mask id="fog" style="stroke-width: 10; stroke: black; stroke-linejoin: round; stroke-opacity: 0.1">
+            <rect x="0" y="0" width="100%" height="100%" fill="white" stroke="none" />
+          </mask>
+        </g>
+        <mask id="vignette-mask">
+          <rect x="0" y="0" width="100%" height="100%" fill="white"></rect>
+          <rect id="vignette-rect" fill="black"></rect>
+        </mask>
+      </defs>
+      </svg>
+      <div id="viewbox"><div id="mapShield" hidden></div></div>
+    </div>
+    <div id="loading">
+      <svg width="100%" height="100%">
+        <pattern id="loading-pattern" width="100" height="100" patternUnits="userSpaceOnUse">
+          <image href="./images/pattern1.png" width="100" height="100" opacity="0.2"></image>
+        </pattern>
+        <rect x="-1%" y="-1%" width="102%" height="102%" fill="#466eab" />
+        <rect x="-1%" y="-1%" width="102%" height="102%" fill="url(#loading-pattern)" />
+      </svg>
+      <svg id="loading-rose" width="100%" height="100%" viewBox="0 0 700 700">
+        <use href="#defs-compass-rose" x="50%" y="50%" />
+      </svg>
+      <div id="loading-typography">
+        <div id="titleName">Azgaar's</div>
+        <div id="title">Fantasy Map Generator</div>
+        <div id="versionText">‎ ‎</div>
+        <p id="loading-text">LOADING<span>.</span><span>.</span><span>.</span></p>
+      </div>
+    </div>
+    <div id="optionsContainer" style="opacity: 0">
+      <div id="collapsible">
+        <button
+          id="optionsTrigger"
+          data-tip="Click to show the Menu"
+          data-shortcut="Tab"
+          class="options glow"
+        >
+          ►
+        </button>
+        <button
+          id="regenerate"
+          data-tip="Click to generate a new map"
+          data-shortcut="F2"
+          class="options"
+          style="display: none"
+        >
+          New Map!
+        </button>
+      </div>
+      <div id="options" style="display: none">
+        <div class="drag-trigger" data-tip="Drag to move the Menu"></div>
+        <div class="tab">
+          <button
+            id="optionsHide"
+            data-tip="Click to hide the Menu"
+            data-shortcut="Tab or Esc"
+            class="options"
+          >
+            ◄
+          </button>
+          <button id="layersTab" data-tip="Click to change map layers" class="options active">Layers</button>
+          <button id="styleTab" data-tip="Click to open style editor" class="options">Style</button>
+          <button id="optionsTab" data-tip="Click to change generation and UI options" class="options">Options</button>
+          <button id="toolsTab" data-tip="Click to open tools menu" class="options">Tools</button>
+          <button id="aboutTab" data-tip="Click to see Generator info" class="options">About</button>
+        </div>
+        <div id="layersContent" class="tabcontent" style="display: block"></div>
+        <div id="styleContent" class="tabcontent"></div>
+        <div id="optionsContent" class="tabcontent"></div>
+        <div id="toolsContent" class="tabcontent"></div>
+        <div id="heightmapMenu" class="tabcontent"></div>
+        <div id="aboutContent" class="tabcontent"></div>
+        <div id="sticked">
+          <button id="newMapButton" data-tip="Generate a new map based on options" data-shortcut="F2">New Map</button>
+          <button id="exportButton" data-tip="Select format to download image or export map data">Export</button>
+          <button id="saveButton" data-tip="Save fully-functional map file">Save</button>
+          <button id="loadButton" data-tip="Load fully-functional map (.map or .gz formats)">Load</button>
+          <button id="zoomReset" data-tip="Reset map zoom" data-shortcut="0 (zero)">Zoom out</button>
+          <button id="searchButton" data-tip="Search map and commands" data-shortcut="Space">Search</button>
+        </div>
+      </div>
+    </div>
+    <div id="heightmapFinalize">
+      <div data-tip="Drag to move the pane">
+        <button data-tip="Finalize the heightmap and exit the edit mode" id="finalizeHeightmap">
+          Exit Customization
+        </button>
+      </div>
+    </div>
+    <button id="assistantBubble" type="button" data-tip="Open Azgaar Assistant"
+      aria-label="Open Azgaar Assistant" aria-expanded="false" style="display: none">
+      <span class="assistantBubbleBadge">
+        <span class="icon-help"></span>
+        <span class="assistantBubbleMinimize"></span>
+      </span>
+    </button>
+    <div id="dialogs"></div>
+    <div id="notes">
+      <div id="notesHeader"></div>
+      <div id="notesBody"></div>
+    </div>
+    <div id="statusLine" style="opacity: 0"></div>
+    <!-- reusable svg elements -->
+    <svg id="defElements" width="0" height="0" style="position: absolute">
+      <defs>
+        <marker id="end-arrow" viewBox="0 -5 10 10" refX="6" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,-5L10,0L0,5" fill="#000" />
+        </marker>
+        <marker id="journey-start" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.4" markerHeight="2.4">
+          <circle cx="5" cy="5" r="4" fill="context-stroke" stroke="#fff" stroke-width="1" />
+        </marker>
+        <marker
+          id="journey-arrow"
+          viewBox="0 0 10 10"
+          refX="8"
+          refY="5"
+          markerWidth="3"
+          markerHeight="3"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
+        </marker>
+        <g id="defs-compass-rose" stroke-width="1.1">
+          <g id="rose-coord-line" stroke="#3f3f3f">
+            <line id="sL1" x1="0" y1="-20000" x2="0" y2="20000" />
+            <line id="sL2" x1="-20000" y1="0" x2="20000" y2="0" />
+          </g>
+          <use href="#rose-coord-line" transform="rotate(45)" />
+          <use href="#rose-coord-line" transform="rotate(22.5)" />
+          <use href="#rose-coord-line" transform="rotate(-22.5)" />
+          <use href="#rose-coord-line" transform="rotate(11.25)" />
+          <use href="#rose-coord-line" transform="rotate(-11.25)" />
+          <use href="#rose-coord-line" transform="rotate(56.25)" />
+          <use href="#rose-coord-line" transform="rotate(-56.25)" />
+          <g stroke-width="8" stroke-opacity="1" shape-rendering="geometricprecision">
+            <circle r="9" stroke="#000" fill="#1b1b1b" />
+            <circle r="75" stroke="#008000" fill="#ffffff" fill-opacity=".1" />
+            <circle r="212" stroke="#1b1b1b" />
+            <circle r="211" stroke="#008000" fill="#ffffff" fill-opacity=".1" />
+          </g>
+          <g stroke="#1b1b1b" stroke-opacity="1" shape-rendering="geometricprecision">
+            <circle r="71" />
+            <circle r="79" />
+            <circle r="94" />
+            <circle r="152" />
+            <circle r="164" />
+            <circle r="207" />
+          </g>
+          <g id="s3" stroke-opacity="1" shape-rendering="geometricprecision">
+            <g id="s2">
+              <g id="s1" stroke="#1b1b1b">
+                <path
+                  d="M 39.416,95.16 C 33.65,103.95 30.76,110.5 28.93,117.18 C 15.24,113.43 13.54,127.15 23.04,131 C 13.71,145.8 7.84,173.93 0,212 L 0,103 A 103,103 0 0,0 39.416,95.16 z"
+                  fill="#47a3d1"
+                />
+                <path
+                  d="M 39.416,95.16 C 33.65,103.95 30.76,110.5 28.93,117.18 C 15.24,113.43 13.54,127.15 23.04,131 C 13.71,145.8 7.84,173.93 0,212 L 0,103 A 103,103 0 0,0 39.416,95.16 z"
+                  fill="black"
+                  transform="scale(-1,1)"
+                />
+                <path
+                  d="M -31.995,160.849 A 164,164 0 0,0 31.995,160.849 C 18.9,170.1 8.4,176.3 0,207 C -8.4,176.3 -18.9,170.1 -31.995,160.849 z"
+                  fill="#c2390f"
+                  transform="rotate(22.5)"
+                />
+              </g>
+              <use href="#s1" transform="rotate(45)" />
+            </g>
+            <use href="#s2" transform="rotate(90)" />
+          </g>
+          <use href="#s3" transform="scale(-1)" />
+        </g>
+        <g id="coas"></g>
+        <g id="gridPatterns">
+          <pattern id="pattern_square" width="25" height="25" patternUnits="userSpaceOnUse" fill="none">
+            <path d="M 25 0 L 0 0 0 25" />
+          </pattern>
+          <pattern id="pattern_pointyHex" width="25" height="43.4" patternUnits="userSpaceOnUse" fill="none">
+            <path d="M 0,0 12.5,7.2 25,0 M 12.5,21.7 V 7.2 Z M 0,43.4 V 28.9 L 12.5,21.7 25,28.9 v 14.5" />
+          </pattern>
+          <pattern id="pattern_flatHex" width="43.4" height="25" patternUnits="userSpaceOnUse" fill="none">
+            <path d="M 43.4,0 36.2,12.5 43.4,25 M 21.7,12.5 H 36.2 Z M 0,0 H 14.5 L 21.7,12.5 14.5,25 H 0" />
+          </pattern>
+          <pattern id="pattern_square45deg" width="35.355" height="35.355" patternUnits="userSpaceOnUse" fill="none">
+            <path d="M 0 0 L 35.355 35.355 M 0 35.355 L 35.355 0" />
+          </pattern>
+          <pattern id="pattern_squareTruncated" width="25" height="25" patternUnits="userSpaceOnUse" fill="none">
+            <path
+              d="M 8.33 25 L 0 16.66 V 8.33 L 8.33 0 16.66 0 25 8.33  M 16.66 25 L 25 16.66 L 25 8.33 M 8.33 25 L 16.66 25"
+            />
+          </pattern>
+          <pattern id="pattern_squareTetrakis" width="25" height="25" patternUnits="userSpaceOnUse" fill="none">
+            <path
+              d="M 25 0 L 0 0 0 25 M 0 0 L 25 25 M 0 25 L 25 0 M 12.5 0 L 12.5 25 M 0 12.5 L 25 12.5 M 0 25 L 25 25 L 25 0"
+            />
+          </pattern>
+          <pattern
+            id="pattern_triangleHorizontal"
+            width="41.76"
+            height="72.33"
+            patternUnits="userSpaceOnUse"
+            fill="none"
+          >
+            <path
+              d="M 41.76 36.165 H 0 L 20.88 0 41.76 36.165 20.88 72.33 0 36.165 M 0 0 H 72.33 M 0 72.33 L 41.76 72.33"
+            />
+          </pattern>
+          <pattern id="pattern_triangleVertical" width="72.33" height="41.76" patternUnits="userSpaceOnUse" fill="none">
+            <path
+              d="M 36.165 0 L 0 20.88 36.165 41.76 72.33 20.88 36.165 0 V 41.76 M 0 0 V 72.33 M 72.33 0 L 72.33 41.76"
+            />
+          </pattern>
+          <pattern id="pattern_trihexagonal" width="25" height="43.4" patternUnits="userSpaceOnUse" fill="none">
+            <path d="M 25 10.85 H 0 L 18.85 43.4 25 32.55 H 0 L 18.85 0 25 10.85" />
+          </pattern>
+          <pattern id="pattern_rhombille" width="82.5" height="50" patternUnits="userSpaceOnUse" fill="none">
+            <path
+              d="M 13.8 50 L 0 25 13.8 0 H 41.2 L 27.5 25 41.2 50 55 25 41.2 0 68.8 0 82.5 25 68.8 50 M 0 25 H 27.5 M 55 25 H 82.5 M 13.8 50 H 41.2 L 68.8 50"
+            />
+          </pattern>
+        </g>
+        <g id="defs-hatching">
+          <pattern id="hatch0" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch1" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch2" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch3" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch4" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 1.5" />
+            <line x1="0" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch5" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 1.5" />
+            <line x1="0" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch6" patternUnits="userSpaceOnUse" width="5" height="5">
+            <circle cx="2.5" cy="2.5" r="1" style="fill: black" />
+          </pattern>
+          <pattern id="hatch7" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="3" transform="rotate(-45 0 0)" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch8" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="3" style="stroke: black; stroke-width: 2.5" />
+          </pattern>
+          <pattern id="hatch9" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="3" style="stroke: black; stroke-width: 2.5" />
+          </pattern>
+          <pattern id="hatch10" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="3" y2="0" style="stroke: black; stroke-width: 2.5" />
+          </pattern>
+          <pattern id="hatch11" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="3" style="stroke: black; stroke-width: 2.5" />
+          </pattern>
+          <pattern id="hatch12" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="1" x2="0" y2="3" style="stroke: black; stroke-width: 1.5" />
+            <line x1="1" y1="0" x2="3" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch13" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="3" style="stroke: black; stroke-width: 1.5" />
+            <line x1="0" y1="0" x2="3" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch14" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="1" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch15" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="1" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch16" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="1" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch17" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="1" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 1.5" />
+            <line x1="1" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch18" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="1" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 1.5" />
+            <line x1="1" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch19" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="2" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch20" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="2" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch21" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="2" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch22" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="2" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 1.5" />
+            <line x1="2" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch23" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="3" style="stroke: black; stroke-width: 1.5" />
+            <line x1="0" y1="0" x2="3" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch24" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="2" y1="0" x2="0" y2="4" style="stroke: black; stroke-width: 1.5" />
+            <line x1="2" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch25" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="2" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch26" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="2" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch27" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="2" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch28" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="2" y1="0" x2="0" y2="2" style="stroke: black; stroke-width: 2" />
+          </pattern>
+          <pattern id="hatch29" patternTransform="rotate(30 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="1" x2="0" y2="3" style="stroke: black; stroke-width: 1.5" />
+            <line x1="1" y1="0" x2="3" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch30" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="1" y1="0" x2="0" y2="3" style="stroke: black; stroke-width: 1.5" />
+            <line x1="1" y1="0" x2="3" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch31" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="1" y1="0" x2="0" y2="3" style="stroke: black; stroke-width: 1.5" />
+            <line x1="1" y1="0" x2="3" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch32" patternUnits="userSpaceOnUse" width="5" height="5">
+            <circle cx="2.5" cy="2.5" r="0.5" style="fill: black" />
+          </pattern>
+          <pattern id="hatch33" patternUnits="userSpaceOnUse" width="5" height="5">
+            <circle cx="2.5" cy="2.5" r="1.5" style="fill: black" />
+          </pattern>
+          <pattern id="hatch34" patternUnits="userSpaceOnUse" width="5" height="5">
+            <circle cx="3" cy="3" r="1" style="fill: black" />
+            <circle cx="1" cy="1" r="1" style="fill: black" />
+          </pattern>
+          <pattern id="hatch35" patternUnits="userSpaceOnUse" width="5" height="5">
+            <circle cx="3" cy="3" r="1.5" style="fill: black" />
+            <circle cx="1" cy="1" r="1.5" style="fill: black" />
+          </pattern>
+          <pattern id="hatch36" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="3" transform="rotate(-45 0 0)" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch37" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="0" y2="3" transform="rotate(-45 0 0)" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch38" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="4" y2="4" style="stroke: black; stroke-width: 1.5" />
+            <line x1="0" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch39" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="4" y2="4" style="stroke: black; stroke-width: 1.5" />
+            <line x1="0" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch40" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="3" y2="3" style="stroke: black; stroke-width: 1.5" />
+            <line x1="0" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch41" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="4" height="4">
+            <line x1="0" y1="0" x2="3" y2="3" style="stroke: black; stroke-width: 1.5" />
+            <line x1="0" y1="0" x2="4" y2="0" style="stroke: black; stroke-width: 1.5" />
+          </pattern>
+          <pattern id="hatch42" patternUnits="userSpaceOnUse" width="4" height="4">
+            <path d="M0 2Q1 .5 2 2T4 2" fill="none" style="stroke: black; stroke-width: 1" />
+          </pattern>
+          <pattern id="hatch43" patternUnits="userSpaceOnUse" width="4" height="4">
+            <path d="M0 2L1 1 3 3 4 2" fill="none" style="stroke: black; stroke-width: 1" />
+          </pattern>
+          <pattern id="hatch44" patternUnits="userSpaceOnUse" width="5" height="5">
+            <path d="M2.5 1V4M1 2.5H4" style="stroke: black; stroke-width: 1" />
+          </pattern>
+          <pattern id="hatch45" patternUnits="userSpaceOnUse" width="8" height="8">
+            <path d="M0 1H8M0 5H8M1 1V5M5 5V8M5 0V1" style="stroke: black; stroke-width: 1" />
+          </pattern>
+          <pattern id="hatch46" patternUnits="userSpaceOnUse" width="8" height="8">
+            <path d="M1 1.5h.01M4.5 1h.01M7 3h.01M2.5 4.5h.01M5.5 5.5h.01M1 7h.01M7.2 6.8h.01" style="stroke: black; stroke-width: 1.2; stroke-linecap: round" />
+          </pattern>
+          <pattern id="hatch47" patternUnits="userSpaceOnUse" width="8" height="8">
+            <path d="M0 0H4V4H0ZM4 4H8V8H4Z" style="fill: black" />
+          </pattern>
+          <pattern id="hatch48" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="8" height="8">
+            <path d="M0 0H4V4H0ZM4 4H8V8H4Z" style="fill: black" />
+          </pattern>
+          <pattern id="hatch49" patternUnits="userSpaceOnUse" width="8" height="8">
+            <path d="M0 0H4V8H0Z" style="fill: black" />
+          </pattern>
+          <pattern id="hatch50" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="8" height="8">
+            <path d="M0 0H4V8H0Z" style="fill: black" />
+          </pattern>
+          <pattern id="hatch51" patternUnits="userSpaceOnUse" width="8" height="8">
+            <path d="M0 0H2V8H0ZM3 0H5V8H3Z" style="fill: black" />
+          </pattern>
+          <pattern id="hatch52" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse" width="8" height="8">
+            <path d="M0 0H2V8H0ZM3 0H5V8H3Z" style="fill: black" />
+          </pattern>
+        </g>
+        <g id="trade-markers"></g>
+      </defs>
+    </svg>
+
+  </body>
+</html>

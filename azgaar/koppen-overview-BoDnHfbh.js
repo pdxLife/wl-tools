@@ -1,0 +1,35 @@
+import{B as e,i as t}from"./node-utils-C6c-U09T.js";import{t as n}from"./controllers-DcUC90yF.js";import{Hi as r,Nt as i,Pt as a,St as o,Ui as s,ki as c}from"./options-model-g1quuUeT.js";import{n as l,t as u}from"./layers-BfH8EJ-D.js";import{t as d}from"./csv-bLe8LWIh.js";import{a as f,i as p,n as m,o as h,r as g,t as _}from"./dialog-BGHaf-ct.js";import{t as v}from"./highlighting-DHSH80VR.js";import{o as y,s as b}from"./app-qdxBEmce.js";import{u as x}from"./common-utils-9bBtbVSY.js";import{O as S,i as C,k as w}from"./index-GMZ7MzOX.js";var T=`koppenOverview`,E={my:`right top`,at:`right-10 top+10`,of:`svg`},D=[`Class`,`Name`,`Color`,`Cells`,`Area`,`Population`],O=[{key:`class`,label:C(`Climate`),width:`26em`,permanent:!0,sortBy:e=>e.i},{key:`cells`,label:C(`Cells`),width:`5em`,sortBy:e=>e.cells},{key:`area`,label:C(`Area`),width:`7em`,sortBy:e=>e.area,defaultSort:`desc`},{key:`population`,label:C(`Population`),width:`6.2em`,sortBy:e=>e.population},{key:`wiki`,width:`1.4em`,permanent:!0}],k=[[/^Af/,`Tropical_rainforest_climate`],[/^Am/,`Tropical_monsoon_climate`],[/^Aw/,`Tropical_savanna_climate`],[/^BW/,`Desert_climate`],[/^BS/,`Semi-arid_climate`],[/^Cs/,`Mediterranean_climate`],[/^C[wf]a/,`Humid_subtropical_climate`],[/^Cw/,`Subtropical_highland_climate`],[/^Cf/,`Oceanic_climate`],[/^D.[ab]/,`Humid_continental_climate`],[/^D/,`Subarctic_climate`],[/^ET/,`Tundra_climate`],[/^EF/,`Ice_cap_climate`]],A=new class{isPercentage=!1;table=p({dialogId:T,getData:()=>b(T,this.collect(),O),onUpdate:e=>this.render(e)});open(){if(options.app.mode)return;_.closeAll(`#${T}, .stable`),u.show(`koppen`),u.hide(`biomes`,`states`,`cultures`,`religions`,`provinces`),_.destroy(T),t(`dialogs`).insertAdjacentHTML(`beforeend`,`<div id="${T}" class="dialog stable editorDialog">
+        ${f({dialogId:T,columns:O})}
+        <div id="${T}Body" class="table"></div>
+        <div id="${T}Footer" class="totalLine">
+          <div style="margin-left: 12px">
+            ${C(`Köppen classes`)}:&nbsp;<span id="${T}Classes">0</span>
+          </div>
+          <div data-col="cells" data-tip="${C(`Number of land cells`)}" style="margin-left: 12px">
+            ${C(`Cells`)}:&nbsp;<span id="${T}Cells">0</span>
+          </div>
+          <div data-col="area" data-tip="${C(`Total land area`)}" style="margin-left: 12px">
+            ${C(`Land area`)}:&nbsp;<span id="${T}Area">0</span>
+          </div>
+          <div data-col="population" data-tip="${C(`Total population`)}" style="margin-left: 12px">
+            ${C(`Population`)}:&nbsp;<span id="${T}Population">0</span>
+          </div>
+        </div>
+        <div class="editorToolbar">
+          <button id="${T}Refresh" data-tip="${C(`Refresh`)}" class="icon-cw"></button>
+          <button id="${T}Style" data-tip="${C(`Edit style in Style Editor`)}" class="icon-adjust"></button>
+          <button id="${T}Legend" data-tip="${C(`Toggle Legend box`)}" class="icon-list-bullet"></button>
+          <button id="${T}Percentage" data-tip="${C(`Toggle percentage / absolute values views`)}" class="icon-percent"></button>
+          <button id="${T}Export" data-tip="${C(`Save data as a CSV file`)}" class="icon-download"></button>
+        </div>
+      </div>`),g({dialogId:T,columns:O,onUpdate:()=>_.update(T,{width:`fit-content`,position:E})}),y(T,this.table.reset),v(T,({cellId:e})=>pack.cells.h[e]<20?void 0:s.indexOf(o.getClass(e))+1);let e=t(`${T}Body`);e.addEventListener(`click`,this.click),e.addEventListener(`mouseover`,this.highlight),e.addEventListener(`mouseleave`,this.unhighlight),t(`${T}Refresh`).addEventListener(`click`,this.table.refresh),t(`${T}Style`).addEventListener(`click`,()=>void n.StyleEditor.open(`koppen`)),t(`${T}Legend`).addEventListener(`click`,this.toggleLegend),t(`${T}Percentage`).addEventListener(`click`,this.togglePercentage),t(`${T}Export`).addEventListener(`click`,this.download),this.table.reset(),_.open(T,{title:C(`Köppen Classes Overview`),width:`fit-content`,position:E,onRefresh:this.table.refresh,onClose:()=>{this.unhighlight(),_.destroy(T)}})}render(e){let n=` ${a()}`,o=this.getTotal(e.all),s=(e,t)=>`${t?S(e/t*100):0}%`,l=(e,t,n)=>this.isPercentage?s(e,t):n;t(`${T}Body`).innerHTML=e.rows.map(({i:e,code:t,cells:i,area:a,population:s})=>{let{name:c,color:u}=r[t];return`<div class="states" data-id="${e}">
+          <div data-col="class" style="gap: .3em">
+            <fill-box fill="${u}" disabled></fill-box>
+            <b style="width: 2.4em">${t}</b>
+            <span>${c}</span>
+          </div>
+          <div data-col="cells" class="hide"><span data-tip="${C(`Number of cells`)}" class="icon-check-empty"></span>${l(i,o.cells,String(i))}</div>
+          <div data-col="area" class="hide"><span data-tip="${C(`Area`)}" class="icon-map-o" style="padding-right: 2px"></span>${l(a,o.area,w(a)+n)}</div>
+          <div data-col="population" class="hide"><span data-tip="${C(`Total population`)}" class="icon-male"></span>${l(s,o.population,w(s))}</div>
+          <span data-col="wiki" data-tip="${C(`Open Wikipedia article about the climate`)}" class="icon-info-circled pointer"></span>
+        </div>`}).join(``);let u=i(c(pack.cells.area));t(`${T}Classes`).textContent=C(`{{shown}} of {{total}}`,{shown:e.all.filter(e=>e.cells).length,total:e.all.length}),t(`${T}Cells`).textContent=String(o.cells),t(`${T}Area`).textContent=l(o.area,u,w(o.area)+n),t(`${T}Population`).textContent=w(o.population),h(t(`${T}Footer`),e,this.table.goto),_.update(T,{width:`fit-content`,position:E})}collect(){let{cells:e,burgs:t}=pack,{scale:n,urbanization:r}=options.map.units.population,a=s.map((e,t)=>({i:t+1,code:e,cells:0,area:0,population:0}));for(let i of e.i){if(e.h[i]<20)continue;let c=a[s.indexOf(o.getClass(i))];c.cells++,c.area+=e.area[i];let l=e.burg[i]?(t[e.burg[i]].population??0)*r.rate:0;c.population+=(e.pop[i]+l)*n}for(let e of a)e.area=i(e.area),e.population=S(e.population);return a}getTotal(e){let t={cells:0,area:0,population:0};for(let n of e)t.cells+=n.cells,t.area+=n.area,t.population+=n.population;return t}click=e=>{let t=e.target;if(!t.classList.contains(`icon-info-circled`))return;let n=s[m(t)-1],r=k.find(([e])=>e.test(n))?.[1];r&&x(`https://en.wikipedia.org/wiki/${r}`)};highlighted=0;highlight=t=>{let n=m(t.target);n!==this.highlighted&&(this.unhighlight(),n<1||(this.highlighted=n,e(u.get(`koppen`).find()).select(`#koppen${n}`).raise().attr(`stroke`,`#cd4c11`).attr(`stroke-width`,2)))};unhighlight=()=>{this.highlighted&&=(e(u.get(`koppen`).find()).select(`#koppen${this.highlighted}`).attr(`stroke`,null).attr(`stroke-width`,null),0)};toggleLegend=()=>{l.toggleKoppen()};togglePercentage=()=>{this.isPercentage=!this.isPercentage,this.table.refresh()};download=()=>{let e=options.map.units.area.unit===`square`?`${options.map.units.distance.unit}2`:options.map.units.area.unit,t=this.collect().map(({code:e,cells:t,area:n,population:i})=>{let{name:a,color:o}=r[e];return[e,a,o,t,n,i]});d.download(`Koppen classes`,D.map(t=>t===`Area`?`Area ${e}`:t),t)}};export{A as KoppenOverview};

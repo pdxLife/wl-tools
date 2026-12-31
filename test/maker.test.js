@@ -1,14 +1,20 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { suggestGroups, suggestValue } from "../maker/bonuses.js";
 import { check } from "../maker/checks.js";
-import { connectionLines, linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
+import { bendTo, connectionLines, linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, patches, random } from "../maker/grid.js";
 import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
-import { STYLE_COUNT, namer } from "../maker/names.js";
+import { settingsFor, snapshot } from "../maker/fantasy.js";
+import { STYLE_COUNT, nameLike, namer, namesLike, sharedName } from "../maker/names.js";
+import { addIsland, divideDrawn, divideLand, naturalCoast } from "../maker/land.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import * as data from "../maker/borders.js";
-import { fromBorders, readBorders } from "../maker/world.js";
+import { parseWorld, readWorld as fromData } from "../maker/azgaar.js";
+import { fromBorders, fromWorld, readBorders } from "../maker/world.js";
 import { rasterize, trace } from "../maker/trace.js";
 
 const rect = (grid, x0, y0, x1, y1, value) => {
@@ -103,6 +109,84 @@ test("divide makes the asked number of territories, each in one piece and of sim
   assert.equal(area(p.grid, LAND).length, 0);
   const sorted = [...sizes.values()].sort((a, b) => a - b);
   assert.ok(sorted.at(-1) / sorted[20] < 3);
+});
+
+const pieces = (grid, value) => patches(grid, (v) => v === value).list.map((p) => p.cells.length);
+
+test("painted land gets a natural coast, in one piece and about as large", () => {
+  for (let seed = 1; seed <= 25; seed++) for (const radius of [8, 25]) {
+    const grid = createGrid(800, 600), before = grid.cells.slice();
+    paint(grid, [[120, 150], [200, 120], [280, 170]], radius, LAND);
+    const drawn = grid.cells.slice(), size = area(grid, LAND).length;
+    naturalCoast(grid, before, random(seed));
+    assert.equal(pieces(grid, LAND).length, 1, `seed ${seed}, radius ${radius}`);
+    assert.equal(pieces(grid, SEA).length, 1);
+    const now = area(grid, LAND).length;
+    assert.ok(now > size * 0.65 && now < size * 1.45, `${size} became ${now}`);
+    assert.ok(drawn.reduce((n, v, i) => n + (v !== grid.cells[i]), 0) > size * 0.08, "the coast isn't smooth");
+  }
+});
+
+test("a natural coast leaves territories alone, and painted sea stays inside what was painted", () => {
+  const grid = createGrid(800, 600);
+  rect(grid, 100, 100, 200, 200, 7);
+  let before = grid.cells.slice();
+  paint(grid, [[200, 150], [260, 150]], 20, LAND, (v) => v === SEA);
+  naturalCoast(grid, before, random(3));
+  assert.equal(area(grid, 7).length, 10000);
+  assert.equal(pieces({ ...grid, cells: grid.cells.map((v) => (v ? 1 : 0)) }, 1).length, 1, "the new land joins the old");
+  before = grid.cells.slice();
+  paint(grid, [[100, 150], [140, 150]], 15, SEA);
+  const painted = grid.cells.slice();
+  naturalCoast(grid, before, random(4));
+  assert.ok(area(grid, SEA).length < area({ cells: painted }, SEA).length);
+  assert.ok(grid.cells.every((v, i) => v === before[i] || (v === SEA && painted[i] === SEA)));
+});
+
+test("an island has the size asked for, in one piece, apart from other land and the edge", () => {
+  for (let seed = 1; seed <= 25; seed++) for (const radius of [16, 60]) {
+    const grid = createGrid(800, 600);
+    rect(grid, 0, 0, 120, 300, 7);
+    const made = addIsland(grid, [190, 150], radius, random(seed));
+    assert.equal(pieces(grid, LAND).length, 1);
+    assert.equal(made.length, area(grid, LAND).length);
+    assert.equal(area(grid, 7).length, 36000);
+    assert.ok(made.every((i) => i % grid.w >= 123 && i % grid.w < 396));
+    const share = made.length / (Math.PI * radius * radius);
+    assert.ok(share > 0.6 && share < 1.2, `radius ${radius}, seed ${seed}: ${share}`);
+  }
+  for (let seed = 1; seed <= 25; seed++) {
+    const grid = createGrid(800, 600), made = addIsland(grid, [2, 2], 40, random(seed));
+    assert.ok(made.length > Math.PI * 1600 * 0.75, "a corner has room for a whole island");
+    const edge = (at) => made.filter((i) => at(i) === 4).length;
+    assert.ok(Math.max(edge((i) => i % grid.w), edge((i) => Math.floor(i / grid.w))) < 25, "no straight coast along the edge");
+  }
+  assert.deepEqual(addIsland(createGrid(20, 12), [5, 3], 3, random(1)), []);
+});
+
+test("dividing one piece of land leaves the others, in sizes like the map's territories", () => {
+  const grid = createGrid(800, 600);
+  rect(grid, 10, 10, 40, 40, 1);
+  rect(grid, 100, 100, 190, 190, LAND);
+  rect(grid, 300, 100, 330, 130, LAND);
+  const made = divideLand(grid, 150 * grid.w + 150, counter(2), random(1));
+  assert.equal(made.length, 9);
+  assert.equal(area(grid, LAND).length, 900);
+  assert.equal(area(grid, 1).length, 900);
+});
+
+test("dividing what was just drawn leaves other land alone and gives thin strips to their neighbour", () => {
+  const grid = createGrid(800, 600);
+  rect(grid, 10, 10, 40, 40, 1);
+  rect(grid, 100, 70, 190, 100, LAND);
+  const before = grid.cells.slice();
+  rect(grid, 100, 100, 190, 190, LAND);
+  rect(grid, 40, 10, 45, 40, LAND);
+  rect(grid, 300, 100, 315, 115, LAND);
+  const made = divideDrawn(grid, before, counter(2), random(1));
+  assert.equal(made.length, 10, "nine on the large piece and one small island");
+  assert.equal(area(grid, LAND).length, 90 * 30, "unused land that was there stays");
+  assert.equal(area(grid, 1).length, 35 * 30);
 });
 
 test("a border cuts a territory in two and the larger part keeps its number", () => {
@@ -223,6 +307,7 @@ test("each broken rule is found", () => {
   rect(over.grid, 100, 30, 150, 70, 2);
   rect(over.grid, 200, 30, 250, 70, 3);
   over.links = [[1, 3]];
+  over.bends = { "1-3": 0 };
   assert.ok(["hidden-line", "no-bonus", "long"].every((c) => codes(over).includes(c)));
   over.links = [[1, 2], [2, 3]];
   assert.ok(!codes(over).includes("hidden-line"));
@@ -249,6 +334,61 @@ test("names and boxes keep clear of territories, each other and connection lines
   assert.ok(words.words.every((w) => !w.hidden));
   const all = [...boxes.values(), ...words.words];
   all.forEach((a, k) => all.slice(k + 1).forEach((b) => assert.ok(a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h)));
+});
+
+test("connection lines can be round, all of them or one by one", () => {
+  const p = newProject({ width: 600, height: 400 });
+  rect(p.grid, 5, 45, 30, 55, 1);
+  rect(p.grid, 100, 45, 125, 55, 2);
+  rect(p.grid, 55, 35, 70, 56, 3);
+  p.links = [[1, 2]];
+  p.bends = { "1-2": 0 };
+  const line = () => connectionLines(p, measure(p))[0];
+  assert.equal(line().points.length, 2);
+  assert.ok(codes(p).includes("hidden-line"));
+
+  p.curved = true;
+  p.bends = {};
+  const [, y1, , y2] = line().ends, low = Math.max(...line().points.map((q) => q[1]));
+  assert.ok(low > Math.max(y1, y2) + 20, "bends down, away from the territory in between");
+  assert.ok(!codes(p).includes("hidden-line"));
+
+  p.bends = { "1-2": 1 };
+  assert.ok(Math.min(...line().points.map((q) => q[1])) < Math.min(y1, y2) - 20);
+  assert.deepEqual([line().points[0], line().points.at(-1)].flat(), line().ends);
+  const { svg } = outputs(p);
+  assert.match(svg, /<path d="M[\d. ]+(L[\d. ]+){8,}" fill="none" stroke="#e0b800"/);
+
+  const again = parse(JSON.parse(JSON.stringify(serialize(p))));
+  assert.deepEqual([again.curved, again.bends], [true, { "1-2": 1 }]);
+  const { curved, bends, ...old } = serialize(p);
+  assert.deepEqual([parse(old).curved, parse(old).bends], [false, {}]);
+  assert.deepEqual(parse({ ...old, bends: { "1-2": 70, "1-9": 1 } }).bends, {});
+});
+
+test("a line goes around other territories, and stays where it's put", () => {
+  const p = newProject({ width: 600, height: 400 });
+  rect(p.grid, 20, 50, 60, 100, 1);
+  rect(p.grid, 60, 40, 200, 110, 2);
+  rect(p.grid, 200, 50, 240, 100, 3);
+  p.links = [[1, 3]];
+  const line = () => connectionLines(p, measure(p))[0];
+  assert.ok(!codes(p).includes("hidden-line"));
+  assert.notEqual(line().bend, 0);
+
+  p.bends = { "1-3": 1 };
+  assert.ok(line().bend >= 1 && !codes(p).includes("hidden-line"));
+  p.bends = { "1-3": 0 };
+  assert.equal(line().bend, 0);
+  assert.ok(codes(p).includes("hidden-line"), "a line that has to be straight can't get around it");
+
+  p.ends = { "1-3": [90, 230, 430, 230] };
+  p.bends = { "1-3": bendTo(p.ends["1-3"], [260, 300]) };
+  const { ends, points } = line();
+  assert.ok(Math.abs(ends[1] - 200) < 3 && Math.abs(ends[3] - 200) < 3, "ends snap to the coast");
+  assert.ok(Math.abs(Math.max(...points.map((q) => q[1])) - 270) < 6);
+  assert.deepEqual(parse(JSON.parse(JSON.stringify(serialize(p)))).ends, p.ends);
+  assert.deepEqual(parse({ ...serialize(p), ends: { "1-3": [1, 2, "x", 4] } }).ends, {});
 });
 
 test("the details file uses the API's commands, with bonuses made before they're filled", () => {
@@ -348,6 +488,57 @@ test("made-up names never repeat, whatever their style", () => {
   const names = Array.from({ length: 1000 }, (_, k) => name(k % STYLE_COUNT));
   assert.equal(new Set(names.map((n) => n.toLowerCase())).size, 1000);
   assert.ok(names.every((n) => /^[A-Z][a-z]+$/.test(n) && n !== "Varnholm"));
+});
+
+test("a random name sounds like the map's own names, and is new", () => {
+  const rand = random(5), name = namer(rand), own = Array.from({ length: 60 }, () => name(0));
+  const letters = new Set(own.join("").toLowerCase()), pairs = new Set(own.flatMap((n) => [...n.toLowerCase()].map((c, k, all) => c + (all[k + 1] ?? "."))));
+  for (let k = 0; k < 200; k++) {
+    const made = nameLike([...own, "Bonus 20", `Southwestern ${own[0]}`], rand);
+    assert.match(made, /^[A-Z][a-z]{4,9}$/);
+    assert.ok(!own.includes(made) && [...made.toLowerCase()].every((c) => letters.has(c)));
+    assert.ok([...made.toLowerCase()].slice(0, -1).every((c, i) => pairs.has(c + made[i + 1])), made);
+  }
+  assert.match(nameLike(["Bonus 1"], rand), /^[A-Z][a-z]+$/);
+});
+
+test("names for many territories at once are all new and different", () => {
+  const rand = random(8), name = namer(rand), own = Array.from({ length: 30 }, () => name(1));
+  for (const names of [own, [], ["Alpha", ""]]) {
+    const made = namesLike(names, 300, rand);
+    assert.equal(made.length, 300);
+    assert.equal(new Set([...made, ...names].map((n) => n.toLowerCase())).size, 300 + names.length);
+  }
+  assert.deepEqual(namesLike(own, 0, rand), []);
+});
+
+test("a bonus can take the name most of its territories share", () => {
+  assert.equal(sharedName(["Northern Wuthgolt", "Southern Wuthgolt"]), "Wuthgolt");
+  assert.equal(sharedName(["Northwestern Kreinlein 2", "Kreinlein", "Nir'zhar"]), "Kreinlein");
+  assert.equal(sharedName(["North Dakota", "South Dakota"]), "Dakota");
+  assert.equal(sharedName(["Northern Wuthgolt", "Drungolt"]), "");
+  assert.equal(sharedName(["Northern Wuthgolt", "Southern Wuthgolt", "Drungolt", "Kosilein"]), "");
+  assert.equal(sharedName(["Northern Wuthgolt"]), "");
+  assert.equal(sharedName(["Northern", "Westeros", "", ""]), "");
+});
+
+test("a fantasy map keeps each territory in one piece, unless it has islands", () => {
+  const grid = createGrid(600, 400);
+  for (let k = 0; k < 6; k++) rect(grid, 20 + k * 40, 20, 60 + k * 40, 120, k + 1);
+  rect(grid, 230, 90, 250, 110, 1);
+  rect(grid, 20, 150, 40, 170, 2);
+  rect(grid, 40, 150, 70, 170, 5);
+  rect(grid, 150, 150, 170, 170, 3);
+  const world = { width: 600, height: 400, title: "T", countries: ["East", "West"], regions: ["Aa", "Bb", "Cc", "Dd", "Ee", "Ff"].map((name, k) => [name, k < 3 ? 0 : 1]), cells: encode(grid.cells), ranges: encode(new Uint16Array(grid.cells.length)) };
+  const made = fromWorld(world, { territories: 6, evenness: 0 }, random(1));
+  const at = (x, y) => made.cells[y * grid.w + x];
+  assert.equal(made.count, 6);
+  assert.equal(at(240, 100), at(230, 30), "the loose part joins the territory around it");
+  assert.equal(at(30, 160), at(55, 160), "a shared island gets one owner");
+  assert.equal(made.names[at(160, 160)], "Cc", "an island of its own stays");
+  const p = newProject({ width: 600, height: 400 });
+  p.grid.cells = made.cells;
+  assert.ok(!codes(p).includes("pieces"));
 });
 
 test("a project from before generated maps counts as exported", () => {
@@ -582,4 +773,110 @@ test("wasteland survives saving and is drawn in its own colour, never as a terri
   assert.ok(!shape.ids.includes(WASTE));
   const { svg } = outputs(p);
   assert.ok(svg.includes(`fill="${p.waste}"`) && !svg.includes(`Territory_${WASTE}"`));
+});
+
+const readWorld = (text, size, without) => fromData(parseWorld(text), size, without);
+function azgaar(change = () => {}) {
+  const W = 60, H = 40, S = 10, cells = [], vertices = [];
+  for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) vertices.push({ i: vertices.length, p: [x * S, y * S] });
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const land = x > 3 && x < 56 && y > 3 && y < 36, lake = x > 40 && x < 47 && y > 10 && y < 17;
+    const column = Math.floor((x - 4) / 6.5), row = Math.floor((y - 4) / 8), wild = x > 50 && y > 29, a = y * (W + 1) + x;
+    const state = land && !lake && !wild ? 1 + (column >> 1) : 0;
+    cells.push({ i: cells.length, v: [a, a + 1, a + W + 2, a + W + 1], f: lake ? 3 : land ? 2 : 1, h: !land || lake ? 10 : x > 8 && x < 40 && (y === 19 || y === 20) ? 80 : 30, state, province: state && 1 + column + row * 8 });
+  }
+  const world = {
+    info: { mapName: "Testland", width: W * S, height: H * S },
+    pack: {
+      cells, vertices, features: [0, { i: 1, type: "ocean" }, { i: 2, type: "island" }, { i: 3, type: "lake" }],
+      states: [{ i: 0, name: "Neutrals" }, ...["Ardia", "Borland", "Cestria", "Dunmark"].map((name, k) => ({ i: k + 1, name }))],
+      provinces: [0, ...Array.from({ length: 32 }, (_, k) => ({ i: k + 1, name: `Shire ${String.fromCharCode(65 + (k % 26))}${k}`, state: 1 + ((k % 8) >> 1) }))],
+    },
+  };
+  change(world);
+  return JSON.stringify(world);
+}
+
+test("an Azgaar world keeps its provinces, countries, lake and unclaimed land", () => {
+  const world = readWorld(azgaar(), 1.4e6);
+  assert.deepEqual([world.title, world.countries, world.regions.length], ["Testland", ["Ardia", "Borland", "Cestria", "Dunmark"], 32]);
+  const made = fromWorld(world, { territories: 32, evenness: 0 }, random(1));
+  assert.equal(made.count, 32);
+  assert.ok(Object.values(made.names).filter((n) => /^Shire [A-Z]\d+$/.test(n)).length >= 28);
+  assert.ok(made.bonuses.some((b) => /Ardia/.test(b.name)));
+  assert.ok(made.cells.includes(LAND));
+  const w = world.width / CELL, k = Math.min(w / 572, world.height / CELL / 372);
+  assert.equal(made.cells[Math.round(world.height / CELL / 2 + (140 - 200) * k) * w + Math.round(w / 2 + (435 - 300) * k)], SEA);
+});
+
+test("a world read from Azgaar's page is the same as its file", () => {
+  const file = JSON.parse(azgaar()), { cells, vertices, ...rest } = file.pack;
+  const column = (key) => cells.map((c) => c[key]);
+  const live = {
+    pack: { ...rest, cells: Object.fromEntries(["i", "v", "f", "h", "state", "province"].map((key) => [key, column(key)])), vertices: { p: vertices.map((v) => v.p) } },
+    options: { map: { lore: { name: file.info.mapName }, graph: { width: file.info.width, height: file.info.height } } },
+  };
+  assert.deepEqual(fromData(snapshot(live), 1.4e6), readWorld(azgaar(), 1.4e6));
+});
+
+test("countries can be left out of a world, but not all of them", () => {
+  const all = readWorld(azgaar(), 1.4e6), some = readWorld(azgaar(), 1.4e6, new Set([0, 3]));
+  assert.deepEqual([some.countries, some.regions.length], [["Borland", "Cestria"], 16]);
+  assert.ok(some.width / some.height < all.width / all.height, "the map zooms in on the rest");
+  assert.ok(decode(some.cells, (some.width / CELL) * (some.height / CELL)).includes(LAND), "the others are unused land");
+  assert.equal(fromWorld(some, { territories: 30 }, random(1)).count, 30);
+  assert.throws(() => readWorld(azgaar(), 1.4e6, new Set([0, 1, 2, 3])), /at least one/);
+});
+
+test("the answers become Azgaar's settings, with a town for each territory", () => {
+  assert.deepEqual(settingsFor({ territories: 80, countries: 0, land: "", names: "", sizes: "" }), { statesNumber: 11, manors: 69, provincesRatio: 100 });
+  const picked = settingsFor({ territories: 40, countries: 15, land: "pangea", names: "antique", sizes: "even" });
+  assert.deepEqual(picked, { statesNumber: 15, manors: 25, provincesRatio: 100, template: "pangea", culturesSet: "antique", sizeVariety: 0 });
+  assert.equal(settingsFor({ territories: 20, countries: 0 }).statesNumber, 3);
+  assert.equal(settingsFor({ territories: 300, countries: 0 }).statesNumber, 20);
+});
+
+test("the copy of Azgaar keeps its licence, stays apart and contacts no other site", () => {
+  const file = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  assert.match(file("azgaar/LICENSE"), /MIT License/);
+  assert.equal(file("azgaar/frame.js"), file("maker/dev/azgaar-frame.js"));
+  const page = file("azgaar/index.html");
+  assert.match(page, /<head>\s*<meta http-equiv="Content-Security-Policy"[^>]*connect-src 'self' data: blob:;[^>]*>\s*<script src="frame.js">/);
+  assert.doesNotMatch(page, /googletagmanager|gtag/);
+});
+
+test("an Azgaar world fits any number, and its mountains block the way or leave one pass", () => {
+  const world = readWorld(azgaar(), 1.4e6);
+  for (const territories of [20, 60, 120]) assert.equal(fromWorld(world, { territories }, random(2)).count, territories);
+  const count = (mountains) => {
+    const made = fromWorld(world, { territories: 60, mountains }, random(2));
+    return [made.cells.includes(WASTE), made.links.length];
+  };
+  assert.deepEqual([count("land"), count("closed"), count("pass")], [[false, 0], [true, 0], [true, 1]]);
+});
+
+test("files that aren't a whole Azgaar world say what to choose instead", () => {
+  assert.throws(() => readWorld("a .map file|1|2", 1e6), /Export to JSON/);
+  assert.throws(() => readWorld("null", 1e6), /Export to JSON/);
+  assert.throws(() => readWorld('{"type":"FeatureCollection","features":[]}', 1e6), /Export to JSON/);
+  assert.throws(() => readWorld(azgaar((w) => (w.pack.cells[500].v = [1, 2, 999999])), 1e6), /damaged/);
+  assert.throws(() => readWorld(azgaar((w) => (w.pack.states = [])), 1e6), /no countries/);
+  const bare = readWorld(azgaar((w) => (w.pack.provinces = [0])), 1.4e6);
+  assert.deepEqual(bare.regions.map(([name]) => name), ["Ardia", "Borland", "Cestria", "Dunmark"]);
+  assert.equal(fromWorld(bare, { territories: 40 }, random(3)).count, 40);
+});
+
+test("a project keeps its Azgaar world, and drops the sliders when it's damaged", () => {
+  const world = readWorld(azgaar(), 1e6);
+  const p = { ...newProject({ width: world.width, height: world.height }), world, fit: { mountains: "pass", territories: 60, evenness: 50, seed: 7 } };
+  const file = () => JSON.parse(JSON.stringify(serialize(p)));
+  assert.deepEqual([parse(file()).world, parse(file()).fit], [world, p.fit]);
+  for (const damage of [{ cells: "AAAA" }, { width: 10 }, { countries: [] }, { regions: [["X", 0]] }, { ranges: null }]) {
+    const back = parse({ ...file(), world: { ...world, ...damage } });
+    assert.deepEqual([back.world, back.fit], [null, null]);
+  }
+});
+
+test("the page's own script has no syntax errors", () => {
+  execFileSync(process.execPath, ["--check", fileURLToPath(new URL("../maker/app.js", import.meta.url))]);
 });

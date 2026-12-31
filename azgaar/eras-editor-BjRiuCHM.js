@@ -1,0 +1,12 @@
+import{t as e}from"./controllers-DcUC90yF.js";import{n as t,nt as n,wr as r}from"./options-model-g1quuUeT.js";import{n as i}from"./development-overlay-CtVQ0-H8.js";import{a,n as o,r as s,t as c}from"./dialog-BGHaf-ct.js";import{t as l}from"./toasts-BWfgyVDa.js";import{i as u,p as d}from"./index-GMZ7MzOX.js";import{a as f,i as p}from"./node-utils-C6c-U09T.js";var m=`erasEditor`,h={my:`center`,at:`center`,of:`svg`},g=[{key:`name`,label:u(`Era`),width:`14em`,permanent:!0},{key:`levels`,label:u(`Levels`),width:`5em`},{key:`actions`,width:`1.4em`,permanent:!0}];function _(){let{eras:e}=n,t=p(`erasBody`);t.querySelectorAll(`:scope > .states`).forEach(e=>{e.remove()});let a=e.map(({level:t,name:n},a)=>{let o=(e[a+1]?.level??101)-1;return`<div class="states" data-id="${a}">
+      <div data-col="name">
+        <fill-box fill="${i(a)}" disabled></fill-box>
+        <input class="eraName" value="${d(r(n))}" data-tip="${u(`Name`)}" />
+      </div>
+      <div data-col="levels" data-tip="${u(`Development levels of the era`)}">${t===o?t:`${t}-${o}`}</div>
+    </div>`});t.insertAdjacentHTML(`beforeend`,a.join(``)),t.querySelectorAll(`.eraName`).forEach(e=>{e.addEventListener(`change`,v)})}function v(){let e=n.eras[o(this)],t=this.value.trim();t?(e.name=t,b()):(this.value=r(e.name),l(u(`Name cannot be empty`),`error`))}function y(){c.confirm({title:u(`Restore default era names`),message:u(`Restore the default era names? Your names will be lost`),confirm:u(`Restore`),onConfirm:()=>{options.map.eras=n.getDefaultEras(),b(),_()}})}function b(){t.save(),f(`developmentEditor`)&&e.DevelopmentEditor.refreshNames()}var x={open:function(){options.app.mode||(c.closeAll(`#${m}, .stable`),function(){c.destroy(m);let e=`<div id="${m}" class="dialog stable editorDialog">
+    <div id="erasBody" class="table">${a({dialogId:m,columns:g})}</div>
+    <div id="erasBottom" class="editorToolbar">
+      <button id="erasRestore" data-tip="${u(`Restore default era names`)}" class="icon-ccw"></button>
+    </div>
+  </div>`;p(`dialogs`).insertAdjacentHTML(`beforeend`,e),s({dialogId:m,columns:g,onUpdate:()=>c.update(m,{width:`fit-content`,position:h})}),p(`erasRestore`).addEventListener(`click`,y)}(),_(),c.open(m,{title:u(`Eras`),position:h,onClose:()=>c.destroy(m)}))}};export{x as ErasEditor};
