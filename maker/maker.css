@@ -32,7 +32,7 @@ body.wide main, body.wide .site-nav { max-width: 1440px; }
 .guide p, .guide ol, .guide ul { margin: 0 0 12px; color: var(--fg-2); }
 .guide ol, .guide ul { padding-left: 20px; }
 .guide li { margin-bottom: 4px; }
-.guide b { color: var(--fg); font-weight: 600; }
+.guide b, .guide strong { color: var(--fg); font-weight: 600; }
 @media (min-width: 1200px) {
   body.guided { padding-right: 380px; }
 }
