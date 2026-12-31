@@ -19,5 +19,6 @@
       getOwnPropertyDescriptor: (_, k) => ({ value: kept.getItem(k), enumerable: true, configurable: true, writable: true }),
     }),
   });
+  window.addEventListener("map:generated", () => (window.worldMade = true));
   if (navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {});
 }

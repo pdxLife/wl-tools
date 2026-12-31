@@ -243,14 +243,23 @@ details to a new drawing by number.
   instead joins countries that are too small, or under a quarter of the usual size, to each other, or
   else to the one with the longest shared border, and names the territory after them. In fitted maps it goes on until the number
   fits.
-- **A fantasy world from Azgaar** (`maker/azgaar.js`) opens the file that
-  [Azgaar's Fantasy Map Generator](https://azgaar.github.io/Fantasy-Map-Generator/) saves under Export, "Export to
-  JSON", **Full** (tried with version 1.164.0). Its other files and its `.map` files don't work. The page can't fetch a world itself, since it makes no
-  connections. The world is drawn on the grid once, with provinces as regions, then goes through the same steps as real
+- **A fantasy world** (`maker/fantasy.js`) is made by our own copy of
+  [Azgaar's Fantasy Map Generator](https://azgaar.github.io/Fantasy-Map-Generator/) in `azgaar/`, which runs hidden in a frame. The answers
+  become Azgaar's settings: a town, and so a province, for each territory, and a country for about 7. The page draws
+  the world itself; clicking a country leaves it out, as unused land. **Change it** (not on phones) shows Azgaar's own tools.
+  A Full JSON file from Azgaar's site works too (Export, "Export to JSON", tried with version 1.164.0); its other files and its `.map` files don't.
+  `maker/azgaar.js` draws the world on the grid once, with provinces as regions, then it goes through the same steps as real
   borders, sliders included. Land of no country becomes unused land. A loose part of a territory goes to the neighbour it shares
-  the longest border with, from the same country if there is one, so only islands of its own lie apart (`mendSplits` in `maker/world.js`). High mountains can become wasteland: peaks (height 70 or more, of 100) a few
+  the longest border with, from the same country if there is one, so only islands of its own lie apart (`mendSplits` in
+  `maker/world.js`). High mountains can become wasteland: peaks (height 70 or more, of 100) a few
   steps apart are one range, and small ranges are left out. The project keeps the drawn world, not the file. Azgaar's
   [policy](https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Policy) allows any use of the maps made there.
+- **The copy of Azgaar** (`azgaar/`, version 1.164.0, MIT) is built, so don't edit it. To update it, download the source of a release, run
+  `npm ci --ignore-scripts` in it, then `node maker/dev/azgaar.js <source folder>`, and set `VERSION` in `maker/fantasy.js`. That leaves out
+  coats of arms (some may only be used non-commercially), textures, other languages and visitor tracking, and blocks
+  connections to other sites, except for fonts. `maker/dev/azgaar-frame.js` keeps Azgaar's storage apart from ours, since its reset
+  clears everything, and tells the page when a world is ready. Azgaar logs errors about goods it can't place: their rules
+  are run as code, which the page doesn't allow, and maps don't use goods.
 - **Wastelands** (`maker/wastes.js`) are mountains and deserts nobody can cross, off until the map's creator
   ticks them. A whole range would swallow the countries in it, so each becomes a wall along the middle of
   its area. **One pass** adds a single connection over it, **Closed** none; a part of the map that would be

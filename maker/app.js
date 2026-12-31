@@ -1147,6 +1147,7 @@ async function openMade(made, fit, world = null) {
   save();
   $("newName").value = "";
   window.scrollTo({ top: 0 });
+  if (made.count < fit?.territories * 0.9) return toast(`There's only room for ${made.count} territories that fit their army numbers. A larger size or more land gives more.`);
   sayNoPass(made);
 }
 

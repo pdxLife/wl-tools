@@ -14,13 +14,12 @@ const svg = (name, attrs, text = "") => {
 };
 const within = (v, min, max) => Math.min(max, Math.max(min, Math.round(v)));
 
-// Azgaar divides a country by a share of its towns, rounds up, and gives leftover land provinces too. The numbers here
-// come from measuring worlds, so that one has about as many provinces as the map needs territories.
+// With a share of 100, every town gets a province that grows until it meets the next. A lower share leaves gaps, which
+// Azgaar fills with provinces of its own. The capitals come on top of the towns asked for.
 export function settingsFor({ territories, countries, land, names, sizes }) {
-  const states = countries ? within(countries, 2, 30) : within(territories / 7, 3, 20), towns = 3 * territories;
-  const aim = Math.max(2 * states, 0.93 * territories - states / 2 - 9);
+  const states = countries ? within(countries, 2, 30) : within(territories / 7, 3, 20);
   return {
-    statesNumber: states, manors: towns, provincesRatio: within((100 * aim) / (towns + states), 1, 100),
+    statesNumber: states, manors: Math.max(states, territories - states), provincesRatio: 100,
     ...(land && { template: land }), ...(names && { culturesSet: names }), ...(sizes && { sizeVariety: { even: 0, mixed: 6 }[sizes] }),
   };
 }
@@ -49,8 +48,7 @@ async function ready(own) {
   while (Date.now() < until) {
     await new Promise((r) => setTimeout(r, 100));
     if (own !== turn) return false;
-    const win = frame.contentWindow, splash = win.document.getElementById("loading");
-    if (win.pack?.provinces?.length && win.pack.cells?.province && (!splash || win.getComputedStyle(splash).opacity === "0" || win.getComputedStyle(splash).display === "none")) return true;
+    if (frame.contentWindow.worldMade) return true;
   }
   throw new Error("The world didn't appear. Try again, or make one on Azgaar's own page and open its file here.");
 }
@@ -72,7 +70,7 @@ async function make() {
   try {
     if (!(await ready(own))) return;
     const style = frame.contentDocument.createElement("style");
-    style.textContent = "#assistantBubble { display: none !important; }";
+    style.textContent = "#assistantBubble, #loading { display: none !important; }";
     frame.contentDocument.head.append(style);
     show(snapshot(frame.contentWindow));
   } finally {
@@ -110,6 +108,7 @@ function draw(next) {
     shapes.push(e);
     if (id > countries.length) continue;
     e.dataset.country = id - 1;
+    for (const [k, v] of [["tabindex", 0], ["role", "button"], ["aria-label", countries[id - 1]]]) e.setAttribute(k, v);
     e.append(svg("title", {}, countries[id - 1]));
     words.push(svg("text", { x: spots.get(id).x * CELL, y: spots.get(id).y * CELL }, countries[id - 1]));
   }
@@ -123,7 +122,11 @@ function tell(resize = false) {
   if (!left) all = regions.length;
   if (resize) $("newCount").value = left ? within((wish * regions.length) / all, 20, 300) : wish;
   else wish = Math.round((Number($("newCount").value) * all) / regions.length);
-  for (const e of $("fantasyWorld").querySelectorAll("[data-country]")) e.classList.toggle("out", without.has(Number(e.dataset.country)));
+  for (const e of $("fantasyWorld").querySelectorAll("[data-country]")) {
+    const out = without.has(Number(e.dataset.country));
+    e.classList.toggle("out", out);
+    e.setAttribute("aria-pressed", !out);
+  }
   $("worldCount").textContent = `${countries.length} ${countries.length === 1 ? "country" : "countries"} with ${regions.length} provinces${left ? `, ${left} left out` : ""}. They'll make ${$("newCount").value} territories.`;
 }
 
@@ -138,6 +141,11 @@ export function setupFantasy(toast) {
     }
   };
   $("makeWorld").onclick = $("anotherWorld").onclick = () => attempt(make);
+  $("fantasyWorld").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    e.target.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
   $("fantasyWorld").addEventListener("click", (e) => {
     const { country } = e.target.closest("[data-country]")?.dataset ?? {};
     if (country === undefined) return;
@@ -154,10 +162,13 @@ export function setupFantasy(toast) {
   $("changeWorld").onclick = () => $("worldTools").classList.add("open");
   $("doneWorld").onclick = () => {
     if (frame.contentWindow.options.app.mode) return toast("Finish or cancel what you're editing in Azgaar's tools first.");
-    attempt(() => {
+    try {
       show(snapshot(frame.contentWindow));
       $("worldTools").classList.remove("open");
-    });
+      $("changeWorld").focus();
+    } catch (err) {
+      toast(err.message);
+    }
   };
   $("newCount").addEventListener("input", () => data && tell());
   $("newFile").onchange = () => $("newFile").files[0] && attempt(async () => {

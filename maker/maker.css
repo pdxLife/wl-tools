@@ -127,6 +127,7 @@ input[type="range"] { accent-color: var(--accent); }
 }
 .fantasy path[data-country] { fill-opacity: 0.7; stroke: #1f2937; stroke-width: 1.6; cursor: pointer; }
 .fantasy path[data-country]:hover { opacity: 0.85; }
+.fantasy path[data-country]:focus-visible { outline: none; stroke: #4338ca; stroke-width: 4; }
 .fantasy path.out { fill: #8d9486; }
 .fantasy .province-lines { fill: none; stroke: #1f2937; stroke-opacity: 0.35; stroke-width: 0.8; pointer-events: none; }
 .fantasy text { font-size: 15px; font-weight: 700; text-anchor: middle; fill: #111827; stroke: #fff; stroke-width: 3; paint-order: stroke; pointer-events: none; }
@@ -134,3 +135,7 @@ input[type="range"] { accent-color: var(--accent); }
 .world-tools.open { z-index: 15; opacity: 1; visibility: visible; }
 .world-tools iframe { flex: 1; width: 100%; border: 0; }
 .world-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; }
+@media (max-width: 720px) {
+  #changeWorld { display: none; }
+  .fantasy text { font-size: 28px; stroke-width: 5; }
+}

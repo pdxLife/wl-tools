@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
@@ -7,6 +8,7 @@ import { check } from "../maker/checks.js";
 import { bendTo, connectionLines, linkName, measure, nextTo, placeBoxes, placeWords, toDetails, toSvg } from "../maker/export.js";
 import { CELL, LAND, SEA, WASTE, absorbSpecks, applyDiff, census, centres, createGrid, cut, decode, diff, divide, encode, fill, paint, patches, random } from "../maker/grid.js";
 import { SHAPES, generate, mostTerritories } from "../maker/generate.js";
+import { settingsFor, snapshot } from "../maker/fantasy.js";
 import { STYLE_COUNT, nameLike, namer } from "../maker/names.js";
 import { newProject, parse, serialize } from "../maker/store.js";
 import * as data from "../maker/borders.js";
@@ -706,6 +708,42 @@ test("an Azgaar world keeps its provinces, countries, lake and unclaimed land", 
   assert.ok(made.cells.includes(LAND));
   const w = world.width / CELL, k = Math.min(w / 572, world.height / CELL / 372);
   assert.equal(made.cells[Math.round(world.height / CELL / 2 + (140 - 200) * k) * w + Math.round(w / 2 + (435 - 300) * k)], SEA);
+});
+
+test("a world read from Azgaar's page is the same as its file", () => {
+  const file = JSON.parse(azgaar()), { cells, vertices, ...rest } = file.pack;
+  const column = (key) => cells.map((c) => c[key]);
+  const live = {
+    pack: { ...rest, cells: Object.fromEntries(["i", "v", "f", "h", "state", "province"].map((key) => [key, column(key)])), vertices: { p: vertices.map((v) => v.p) } },
+    options: { map: { lore: { name: file.info.mapName }, graph: { width: file.info.width, height: file.info.height } } },
+  };
+  assert.deepEqual(fromData(snapshot(live), 1.4e6), readWorld(azgaar(), 1.4e6));
+});
+
+test("countries can be left out of a world, but not all of them", () => {
+  const all = readWorld(azgaar(), 1.4e6), some = readWorld(azgaar(), 1.4e6, new Set([0, 3]));
+  assert.deepEqual([some.countries, some.regions.length], [["Borland", "Cestria"], 16]);
+  assert.ok(some.width / some.height < all.width / all.height, "the map zooms in on the rest");
+  assert.ok(decode(some.cells, (some.width / CELL) * (some.height / CELL)).includes(LAND), "the others are unused land");
+  assert.equal(fromWorld(some, { territories: 30 }, random(1)).count, 30);
+  assert.throws(() => readWorld(azgaar(), 1.4e6, new Set([0, 1, 2, 3])), /at least one/);
+});
+
+test("the answers become Azgaar's settings, with a town for each territory", () => {
+  assert.deepEqual(settingsFor({ territories: 80, countries: 0, land: "", names: "", sizes: "" }), { statesNumber: 11, manors: 69, provincesRatio: 100 });
+  const picked = settingsFor({ territories: 40, countries: 15, land: "pangea", names: "antique", sizes: "even" });
+  assert.deepEqual(picked, { statesNumber: 15, manors: 25, provincesRatio: 100, template: "pangea", culturesSet: "antique", sizeVariety: 0 });
+  assert.equal(settingsFor({ territories: 20, countries: 0 }).statesNumber, 3);
+  assert.equal(settingsFor({ territories: 300, countries: 0 }).statesNumber, 20);
+});
+
+test("the copy of Azgaar keeps its licence, stays apart and contacts no other site", () => {
+  const file = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  assert.match(file("azgaar/LICENSE"), /MIT License/);
+  assert.equal(file("azgaar/frame.js"), file("maker/dev/azgaar-frame.js"));
+  const page = file("azgaar/index.html");
+  assert.match(page, /<head>\s*<meta http-equiv="Content-Security-Policy"[^>]*connect-src 'self' data: blob:;[^>]*>\s*<script src="frame.js">/);
+  assert.doesNotMatch(page, /googletagmanager|gtag/);
 });
 
 test("an Azgaar world fits any number, and its mountains block the way or leave one pass", () => {
