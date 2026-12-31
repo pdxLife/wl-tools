@@ -7,6 +7,7 @@ import { addIsland, divideDrawn, divideLand, naturalCoast } from "./land.js";
 import { chosenPlan, forgetPlan, setupConvert } from "./convert.js";
 import { letter } from "./lettering.js";
 import { chosenBorders, loadBorders, loadPicker, setupPicker, showMode } from "./picker.js";
+import { setupGuide } from "./guide.js";
 import { nameLike, namesLike, sharedName } from "./names.js";
 import { deleteProject, fitSize, listProjects, loadProject, newProject, parse, restoreProject, saveProject, serialize } from "./store.js";
 import { pathOf, rasterize, trace } from "./trace.js";
@@ -16,27 +17,27 @@ import { fromBorders, fromWorld, listed } from "./world.js";
 const $ = (id) => document.getElementById(id);
 const STEPS = {
   land: {
-    tip: "Draw where the land is. Add islands, outline an area or paint it: the coasts come out natural. Tracing? Add your picture on the right first, and turn off Natural coast.",
+    tip: "Outline, paint or add islands.\nCoasts come out natural.\nTracing? Add your picture first and turn off Natural coast.",
     tools: [["outline", "Outline land", "Draw around an area and let go: everything inside becomes land, or territories if you tick Divide into territories."], ["outlineSea", "Outline sea", "Draw around an area and let go: everything inside becomes sea."], ["island", "Add island", "Click the sea for a small island, or drag from its middle for a larger one. Undo and try again for another shape."], ["paintLand", "Paint land", "Drag to add land."], ["paintSea", "Paint sea", "Drag to turn land into sea. This also removes territories."], ["fill", "Fill", "Click an enclosed stretch of sea to turn it into land, or unused land to turn it into sea."]],
   },
   territories: {
-    tip: "Divide the land into territories. Let the tool divide it for you on the right, or draw borders yourself. War.app needs at least 20; competitive maps usually have 80 to 150.",
+    tip: "Divide the land, or draw borders yourself.\nWar.app needs at least 20.\n80 to 150 is usual for competitive maps.",
     tools: [["border", "Draw border", "Draw a line from edge to edge to cut the land in two. Click unused land to make it one territory."], ["divideLand", "Divide land", "Click unused land to divide that piece into territories. Undo and click again for a different result."], ["grow", "Extend", "Start in a territory and drag over its neighbours to extend it."], ["new", "Paint new", "Drag over land to paint a new territory."], ["merge", "Merge", "Click a territory, then the one to add to it."], ["unuse", "Paint unused", "Drag to turn territory into unused land."], ["waste", "Paint wasteland", "Drag to make mountains or desert nobody can cross. Leave a gap, or use Connect in step 3, for a pass."], ["select", "Select", "Click a territory to name, split or remove it."]],
   },
   connections: {
-    tip: "Territories that touch are connected already. Add the connections over water or wasteland: they're drawn as yellow lines, so players can see them.",
+    tip: "Territories that touch are already connected.\nClick two others to connect them over water.\nClick a line to move or bend it.",
     tools: [["link", "Connect", "Click two territories to connect them. Click the same two again to remove the connection. Click a line to move it or change its shape."]],
   },
   bonuses: {
-    tip: "A bonus pays income to whoever holds all its territories. Bonuses of 3 to 7 territories work best, in different sizes. A usual income is the number of territories minus 1.",
+    tip: "Hold every territory in a bonus to earn its income.\n3 to 7 territories works best.\nMix small and large ones.",
     tools: [["bonus", "Edit bonuses", "Click a territory to choose its bonus, then others to add or remove them. Drag boxes and names to move them."]],
   },
   check: {
-    tip: "Red problems must be fixed before War.app lets a map go public. Yellow ones are advice. The 88s show whether army numbers fit.",
+    tip: "Red: must be fixed before going public.\nYellow: only advice.\n88 shows whether army numbers fit.",
     tools: [["look", "Look around", "Click a problem to show the territories it's about."]],
   },
   export: {
-    tip: "Download the drawing and the details, then follow the steps on the right. You can upload an unfinished map to try it out: it stays private until you make it public.",
+    tip: "Download both files.\nFollow the steps on the right.\nYour map stays private until you make it public.",
     tools: [["look", "Look around", "The map as it's exported. In a game, War.app colours the territories by player."]],
   },
 };
@@ -257,6 +258,8 @@ function setStep(name) {
     else b.removeAttribute("aria-current");
   }
   $("stepTip").textContent = STEPS[name].tip;
+  $("stepMore").dataset.guide = name;
+  $("stepMore").setAttribute("aria-label", `More about ${name}`);
   $("tools").replaceChildren(...STEPS[name].tools.map(([id, label]) => {
     const b = html("button", { type: "button", textContent: label });
     b.dataset.tool = id;
@@ -1013,7 +1016,7 @@ function setupKeys() {
       else travel(redos, undos, false);
       return;
     }
-    if (e.key === " " && !e.target.closest?.("button, a, input")) e.preventDefault(), (space = true);
+    if (e.key === " " && !e.target.closest?.("button, a, input, summary")) e.preventDefault(), (space = true);
     if (e.key === "[" || e.key === "]") $("brush").value = Number($("brush").value) + (e.key === "[" ? -6 : 6);
     if (e.key === "Escape") {
       selected = first = activeBonus = null;
@@ -1304,6 +1307,7 @@ setupPointer();
 setupPanels();
 setupKeys();
 setupProjects();
+setupGuide();
 const recent = await listProjects().catch(() => []);
 if (recent.length) await openSaved(recent[0].id);
 if (!P) showStart();
