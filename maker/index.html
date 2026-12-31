@@ -43,7 +43,7 @@
             <option value="2000x1500">Large, 150 to 300 territories</option>
           </select>
         </label>
-        <label data-start="empty">Picture to trace (optional) <input type="file" id="newPicture" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+        <label data-start="empty">Picture to draw over (optional) <input type="file" id="newPicture" accept="image/png,image/jpeg,image/webp,image/gif"></label>
         <label data-start="picture">Picture <input type="file" id="planFile" accept="image/png,image/jpeg,image/webp,image/gif"></label>
         <label data-start="picture">What does it show?
           <select id="planShows">
@@ -276,13 +276,19 @@
       </section>
 
       <section class="card" data-panel="land territories">
-        <h2>Picture to trace</h2>
+        <h2>Trace a picture</h2>
         <div id="pictureOn" hidden>
-          <label class="range">Show the picture through the map <input type="range" id="see" min="0" max="100" value="55"></label>
+          <p class="small">Draw over the picture with the tools above the map.<br>
+            Players never see it.</p>
+          <label class="range">How clearly it shows <input type="range" id="see" min="0" max="100" value="55"></label>
           <button type="button" class="btn" id="dropPicture">Remove picture</button>
         </div>
-        <label class="file" id="pictureOff">Add a picture as a guide <input type="file" id="addPicture" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-        <p class="small">It stays in this browser and is never part of the exported map or project file.</p>
+        <div id="pictureOff">
+          <p class="small">Have a sketch, or a picture of a map?<br>
+            Add it here to see it under your map, then draw over it.<br>
+            Players never see it. <button type="button" class="link-btn" data-guide="trace" aria-label="More about tracing a picture">More</button></p>
+          <label class="file">Choose a picture <input type="file" id="addPicture" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+        </div>
       </section>
 
       <section class="card" data-panel="territories">
@@ -419,8 +425,26 @@
       Your picture never leaves your computer.</p>
     </div>
   </details>
+  <details name="guide" id="guide-trace">
+    <summary>4. Trace a picture</summary>
+    <div>
+      <p>Tracing is drawing over a picture, like with tracing paper.<br>
+      Use it for a sketch, a photo or an old map.</p>
+      <ol>
+        <li>Press <b>New map</b> and keep <b>An empty map or a picture to trace</b>.</li>
+        <li>Choose your picture and press <b>Start</b>. The map gets the same proportions.</li>
+        <li>Turn off <b>Natural coast</b>, so your lines stay exact.</li>
+        <li>Follow the coasts with <b>Outline land</b>.</li>
+        <li>In step 2, follow the borders with <b>Draw border</b>.</li>
+        <li>Press <b>Remove picture</b> when you're done.</li>
+      </ol>
+      <p>Added to a map you already have, the picture is stretched to fit.<br>
+      The picture is only for you. It isn't in the exported map or the project file.<br>
+      Only trace pictures you made or may reuse.</p>
+    </div>
+  </details>
   <details name="guide" id="guide-land">
-    <summary>4. Land</summary>
+    <summary>5. Land</summary>
     <div>
       <p><b>Outline land</b>: draw around an area and let go.<br>
       <b>Add island</b>: click the sea, or drag for a bigger one.<br>
@@ -429,7 +453,7 @@
     </div>
   </details>
   <details name="guide" id="guide-territories">
-    <summary>5. Territories</summary>
+    <summary>6. Territories</summary>
     <div>
       <p><b>Divide</b> splits all unused land for you.<br>
       <b>Draw border</b> cuts a territory in two.<br>
@@ -440,7 +464,7 @@
     </div>
   </details>
   <details name="guide" id="guide-connections">
-    <summary>6. Connections</summary>
+    <summary>7. Connections</summary>
     <div>
       <p>Territories that touch are connected already.<br>
       To cross water or wasteland, use <b>Connect</b> and click both sides.<br>
@@ -450,7 +474,7 @@
     </div>
   </details>
   <details name="guide" id="guide-bonuses">
-    <summary>7. Bonuses</summary>
+    <summary>8. Bonuses</summary>
     <div>
       <p><b>Suggest bonuses</b> groups everything that has no bonus yet.<br>
       To change one, click a territory in it, then click others to add or remove them.</p>
@@ -460,7 +484,7 @@
     </div>
   </details>
   <details name="guide" id="guide-check">
-    <summary>8. Check</summary>
+    <summary>9. Check</summary>
     <div>
       <p>Red must be fixed before the map can go public.<br>
       Yellow is advice.<br>
@@ -475,7 +499,7 @@
     </div>
   </details>
   <details name="guide" id="guide-export">
-    <summary>9. Put it on War.app</summary>
+    <summary>10. Put it on War.app</summary>
     <div>
       <ol>
         <li>In <b>Export</b>, download the drawing and the details.</li>
@@ -489,7 +513,7 @@
     </div>
   </details>
   <details name="guide" id="guide-saving">
-    <summary>10. Keep your work</summary>
+    <summary>11. Keep your work</summary>
     <div>
       <p>Maps are saved in this browser only.<br>
       <b>Save project file</b> makes a copy you can open anywhere.<br>
@@ -498,7 +522,7 @@
     </div>
   </details>
   <details name="guide" id="guide-moving">
-    <summary>11. Moving around</summary>
+    <summary>12. Moving around</summary>
     <div>
       <p>Scroll to zoom.<br>
       Hold Space, or the right mouse button, and drag to move.<br>
